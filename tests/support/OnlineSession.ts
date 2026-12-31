@@ -4,20 +4,20 @@ import { createPlaybackTuning } from '../../src/config/PlaybackTuning';
 import { createPredictionTuning, type PredictionTuning } from '../../src/config/PredictionTuning';
 import { decodeUpdate } from '../../src/network/codec/matchUpdate';
 import { SnapshotCodec } from '../../src/network/codec/SnapshotCodec';
-import { decodeServerMessage } from '../../src/network/messages';
+import { decodeServerMessage, encode } from '../../src/network/messages';
 import { LagModel } from '../../src/network/transport/LagModel';
 import { createNetworkConditions, type NetworkConditions } from '../../src/network/transport/NetworkConditions';
 import { createMatchPrediction } from '../../src/prediction/createMatchPrediction';
 import type { MatchPrediction } from '../../src/prediction/MatchPrediction';
 import { PlaybackClock } from '../../src/presentation/playback/PlaybackClock';
 import { SnapshotBuffer } from '../../src/presentation/playback/SnapshotBuffer';
-import { Lineup } from '../../src/server/Lineup';
-import { MatchRoom } from '../../src/server/MatchRoom';
+import { LiveMatch } from '../../src/server/LiveMatch';
 import { createMatch } from '../../src/simulation/createMatch';
 import type { MatchSimulation } from '../../src/simulation/MatchSimulation';
 import { IDLE_COMMAND, type PlayerCommand } from '../../src/simulation/PlayerCommand';
 import { footballerSkeleton } from '../../src/simulation/ragdoll/footballerSkeleton';
 import type { CharacterSnapshot, SimulationSnapshot } from '../../src/simulation/SimulationSnapshot';
+import { TEAMS } from '../../src/simulation/Team';
 
 const TICK = 1 / 60;
 const TICKS_PER_SNAPSHOT = 2;
@@ -79,22 +79,20 @@ export class OnlineClient {
   }
 }
 
-/** A real server room and real clients with an imitated connection, faster than real time and repeatable. */
+/** A real match on a server and real clients with an imitated connection, faster than real time and repeatable. */
 export class OnlineSession {
   private now = 0;
+  private ticks = 0;
 
   private constructor(
     readonly match: MatchSimulation,
-    private readonly room: MatchRoom,
+    private readonly live: LiveMatch,
     readonly clients: readonly OnlineClient[],
   ) {}
 
   static async create({ players = 1, conditions, tuning, seed = 1 }: SessionOptions = {}): Promise<OnlineSession> {
     const match = await createMatch(createGameConfig());
-    const room = new MatchRoom(match, new Lineup(3), new SnapshotCodec(footballerSkeleton), {
-      ticksPerSnapshot: TICKS_PER_SNAPSHOT,
-      maxTicksWithoutInput: 18,
-    });
+    const live = new LiveMatch(match, new SnapshotCodec(footballerSkeleton), 18);
     const network = { ...createNetworkConditions(), ...conditions };
     let state = seed * 7919 + 1;
     const random = () => (state = (state * 16807) % 2147483647) / 2147483647;
@@ -112,9 +110,12 @@ export class OnlineSession {
       );
       clients.push(client);
     }
-    const session = new OnlineSession(match, room, clients);
-    clients.forEach((client) => (client.id = room.join({ send: (data) => client.down.send(data, session.now) })!));
-    return session;
+    clients.forEach((client, index) => {
+      client.id = String(index + 1);
+      client.down.send(encode({ type: 'welcome', playerId: client.id }), 0);
+      live.enter(client.id, TEAMS[index % TEAMS.length]!);
+    });
+    return new OnlineSession(match, live, clients);
   }
 
   /** One command per client; clients without one stand still. */
@@ -123,15 +124,21 @@ export class OnlineSession {
       this.now += TICK;
       this.clients.forEach((client, index) => client.frame({ ...IDLE_COMMAND, ...commands[index] }, this.now));
       for (const client of this.clients) {
-        for (const [sequence, command] of client.up.arrived(this.now)) this.room.receive(client.id, sequence, command);
+        for (const [sequence, command] of client.up.arrived(this.now)) this.live.receive(client.id, sequence, command);
       }
-      this.room.tick();
+      this.live.step();
+      if (++this.ticks % TICKS_PER_SNAPSHOT === 0) this.sendUpdates();
       onFrame?.();
     }
   }
 
   onServer(client: OnlineClient): CharacterSnapshot {
     return this.match.snapshot().characters.find(({ id }) => id === client.id)!;
+  }
+
+  private sendUpdates(): void {
+    const updateFor = this.live.updates();
+    this.clients.forEach(({ id, down }) => down.send(updateFor(id), this.now));
   }
 
   dispose(): void {

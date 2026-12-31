@@ -1,8 +1,10 @@
+import type { RoomState } from '../room/RoomState';
 import type { PlayerCommand } from '../simulation/PlayerCommand';
 import type { SimulationSnapshot } from '../simulation/SimulationSnapshot';
+import type { Team } from '../simulation/Team';
 import { decodeUpdate } from './codec/matchUpdate';
 import type { SnapshotCodec } from './codec/SnapshotCodec';
-import { MATCH_FULL, decodeServerMessage, encode } from './messages';
+import { ROOM_FULL, decodeServerMessage, encode, type ClientMessage, type ServerMessage } from './messages';
 import type { MessageData, OpenTransport, Transport } from './transport/Transport';
 
 export type DisconnectReason = 'full' | 'unreachable';
@@ -10,6 +12,8 @@ export type DisconnectReason = 'full' | 'unreachable';
 export interface MatchEvents {
   /** Also called after every reconnection, with a new player. */
   readonly onJoin: (playerId: string) => void;
+  /** Who is there and whether a match is running. */
+  readonly onRoom: (room: RoomState) => void;
   /** `acknowledged` is the last command of this player that is part of the snapshot. */
   readonly onSnapshot: (snapshot: SimulationSnapshot, acknowledged: number) => void;
   readonly onDisconnect: (reason: DisconnectReason) => void;
@@ -17,10 +21,11 @@ export interface MatchEvents {
   readonly onPong?: (roundTrip: number) => void;
 }
 
-/** The client's side of the network: joins the match and keeps trying when the connection is lost. */
+/** The client's side of the network: enters the room and keeps trying when the connection is lost. */
 export class MatchConnection {
   private transport: Transport | null = null;
   private retry: ReturnType<typeof setTimeout> | undefined;
+  private lastRoundTrip: number | null = null;
 
   constructor(
     private readonly url: string,
@@ -31,21 +36,35 @@ export class MatchConnection {
   ) {}
 
   open(): void {
+    this.lastRoundTrip = null;
     this.transport = this.openTransport(this.url, {
       onMessage: (data) => this.receive(data),
       onClose: (code) => {
-        this.events.onDisconnect(code === MATCH_FULL ? 'full' : 'unreachable');
+        this.events.onDisconnect(code === ROOM_FULL ? 'full' : 'unreachable');
         this.retry = setTimeout(() => this.open(), this.retryDelay * 1000);
       },
     });
   }
 
+  /** Has to follow every `onJoin`. */
+  introduce(name: string): void {
+    this.post({ type: 'name', name });
+  }
+
+  chooseTeam(team: Team): void {
+    this.post({ type: 'team', team });
+  }
+
+  setReady(isReady: boolean): void {
+    this.post({ type: 'ready', isReady });
+  }
+
   send(sequence: number, command: PlayerCommand): void {
-    this.transport?.send(encode({ type: 'command', sequence, command }));
+    this.post({ type: 'command', sequence, command });
   }
 
   ping(): void {
-    this.transport?.send(encode({ type: 'ping', sentAt: performance.now() }));
+    this.post({ type: 'ping', sentAt: performance.now(), roundTrip: this.lastRoundTrip });
   }
 
   close(): void {
@@ -54,14 +73,30 @@ export class MatchConnection {
     this.transport = null;
   }
 
+  private post(message: ClientMessage): void {
+    this.transport?.send(encode(message));
+  }
+
   private receive(data: MessageData): void {
-    if (typeof data !== 'string') {
-      const { snapshot, acknowledged } = decodeUpdate(new Uint8Array(data));
-      this.events.onSnapshot(this.codec.decode(snapshot), acknowledged);
+    if (typeof data === 'string') {
+      this.handle(decodeServerMessage(data));
       return;
     }
-    const message = decodeServerMessage(data);
-    if (message.type === 'welcome') this.events.onJoin(message.playerId);
-    else this.events.onPong?.((performance.now() - message.sentAt) / 1000);
+    const { snapshot, acknowledged } = decodeUpdate(new Uint8Array(data));
+    this.events.onSnapshot(this.codec.decode(snapshot), acknowledged);
+  }
+
+  private handle(message: ServerMessage): void {
+    switch (message.type) {
+      case 'welcome':
+        this.events.onJoin(message.playerId);
+        break;
+      case 'room':
+        this.events.onRoom(message.room);
+        break;
+      case 'pong':
+        this.lastRoundTrip = (performance.now() - message.sentAt) / 1000;
+        this.events.onPong?.(this.lastRoundTrip);
+    }
   }
 }

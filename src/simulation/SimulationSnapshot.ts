@@ -1,6 +1,6 @@
 import type { Transform, Vec3 } from '../shared/math';
 import type { CharacterStateName } from './character/states/CharacterState';
-import type { Team } from './Team';
+import type { Score, Team } from './Team';
 
 export interface CharacterSnapshot {
   readonly id: string;
@@ -25,7 +25,7 @@ export interface SimulationSnapshot {
   readonly tick: number;
   readonly characters: readonly CharacterSnapshot[];
   readonly ball: BallSnapshot;
-  readonly score: Readonly<Record<Team, number>>;
+  readonly score: Score;
   /** The team that just scored, until the ball is back in play. */
   readonly celebrating: Team | null;
 }

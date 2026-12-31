@@ -6,7 +6,7 @@ import type { PhysicsWorld } from './physics/PhysicsWorld';
 import type { GoalDetector } from './pitch/GoalDetector';
 import { IDLE_COMMAND, type PlayerCommand } from './PlayerCommand';
 import type { SimulationSnapshot } from './SimulationSnapshot';
-import type { Team } from './Team';
+import type { Score, Team } from './Team';
 
 const CELEBRATION_TIME = 2.5;
 
@@ -15,7 +15,7 @@ export type CommandMap = ReadonlyMap<string, PlayerCommand>;
 /** Advances the match by fixed ticks. Runs the same in a browser, a test or a server. */
 export class MatchSimulation {
   private tick = 0;
-  private readonly score: Record<Team, number> = { home: 0, away: 0 };
+  private readonly goalsOf: Record<Team, number> = { home: 0, away: 0 };
   private celebrating: Team | null = null;
   private celebrationLeft = 0;
   private readonly squad: FootballCharacter[] = [];
@@ -30,6 +30,15 @@ export class MatchSimulation {
 
   get characters(): readonly FootballCharacter[] {
     return this.squad;
+  }
+
+  get score(): Score {
+    return { ...this.goalsOf };
+  }
+
+  /** Between a goal and the next kick-off. */
+  get isCelebrating(): boolean {
+    return this.celebrating !== null;
   }
 
   addCharacter(spawn: CharacterSpawn): void {
@@ -61,7 +70,7 @@ export class MatchSimulation {
 
   /** Starts again at 0 – 0. The players stay. */
   restart(): void {
-    this.score.home = this.score.away = 0;
+    this.goalsOf.home = this.goalsOf.away = 0;
     this.resetBall();
   }
 
@@ -70,7 +79,7 @@ export class MatchSimulation {
       tick: this.tick,
       characters: this.squad.map((character) => character.snapshot()),
       ball: this.ball.snapshot(),
-      score: { ...this.score },
+      score: this.score,
       celebrating: this.celebrating,
     };
   }
@@ -87,7 +96,7 @@ export class MatchSimulation {
     }
     const scorer = this.goals.detect(this.ball.body.position());
     if (!scorer) return;
-    this.score[scorer]++;
+    this.goalsOf[scorer]++;
     this.celebrating = scorer;
     this.celebrationLeft = CELEBRATION_TIME;
   }

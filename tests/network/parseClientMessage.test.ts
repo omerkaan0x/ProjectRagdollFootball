@@ -30,9 +30,34 @@ test.each([
   ['another type', '{"type":"goal"}'],
   ['no command', '{"type":"command","sequence":1}'],
   ['a ping without a time', '{"type":"ping","sentAt":"now"}'],
+  ['no name', '{"type":"name"}'],
+  ['an empty name', '{"type":"name","name":"  "}'],
+  ['a name that is no text', '{"type":"name","name":{"length":3}}'],
+  ['an unknown team', '{"type":"team","team":"referee"}'],
+  ['a team that every object has', '{"type":"team","team":"constructor"}'],
+  ['half ready', '{"type":"ready","isReady":"maybe"}'],
   ['an endless number', '{"type":"command","sequence":1,"command":{"move":{"x":1e999,"z":0},"aimYaw":0}}'],
 ])('refuses %s', (_name, text) => {
   expect(parseClientMessage(text)).toBeNull();
+});
+
+test('choices in the menu arrive the way they were made', () => {
+  const messages = [
+    { type: 'name', name: 'Çağrı' },
+    { type: 'team', team: 'away' },
+    { type: 'ready', isReady: false },
+    { type: 'ping', sentAt: 12.5, roundTrip: 0.04 },
+    { type: 'ping', sentAt: 12.5, roundTrip: null },
+  ] as const;
+  for (const message of messages) expect(parseClientMessage(encode(message))).toEqual(message);
+});
+
+test('names are cleaned and strange pings are not passed on', () => {
+  expect(parseClientMessage(`{"type":"name","name":" ${'x'.repeat(500)}"}`)).toEqual({ type: 'name', name: 'x'.repeat(16) });
+  const roundTripOf = (value: string) => parseClientMessage(`{"type":"ping","sentAt":1,"roundTrip":${value}}`);
+  expect(roundTripOf('-3')).toMatchObject({ roundTrip: null });
+  expect(roundTripOf('"fast"')).toMatchObject({ roundTrip: null });
+  expect(roundTripOf('1e9')).toMatchObject({ roundTrip: 9.999 });
 });
 
 test.each([undefined, null, '1', 1.5, -1, 2 ** 32])('refuses a command with the number %j', (sequence) => {

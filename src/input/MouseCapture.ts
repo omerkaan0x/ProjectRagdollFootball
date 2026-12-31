@@ -19,6 +19,11 @@ export class MouseCapture {
     return this.isRefused;
   }
 
+  /** Gives the mouse back to the page. */
+  release(): void {
+    if (this.isActive) document.exitPointerLock();
+  }
+
   private async request(): Promise<void> {
     try {
       await this.canvas.requestPointerLock();

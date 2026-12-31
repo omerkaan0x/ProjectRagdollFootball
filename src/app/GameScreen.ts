@@ -62,10 +62,10 @@ export class GameScreen {
     return this.camera.yaw;
   }
 
-  /** The player this screen belongs to. */
-  follow(playerId: string): void {
+  /** The player this screen belongs to, or `null` to only look on. */
+  follow(playerId: string | null): void {
     this.playerId = playerId;
-    this.hud.playerId = playerId;
+    this.hud.follow(playerId);
     this.isFacingPlayerWay = false;
   }
 

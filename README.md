@@ -17,6 +17,12 @@ Tarayıcıda çalışan, aktif ragdoll fizikli 3D futbol oyunu. Three.js + Jolt 
 1. İki ayrı terminalde `npm run server` ve `npm run dev` çalıştır.
 2. http://localhost:5173/?online adresini iki ayrı **pencerede** aç ve yan yana koy. Aynı pencerenin arkada
    kalan sekmesini tarayıcı durdurur, oradaki oyuncu yerinde bekler.
+3. İsim yaz, bir pencerede kırmızı, diğerinde sarı takıma katıl, ikisinde de **Hazırım**'a bas.
+
+Oyun önce isim sorar, sonra takım menüsünü açar. İki takımda da oyuncu varsa ve odadaki herkes hazırsa maç başlar.
+10 gole ilk ulaşan takım kazanır, herkes menüye döner; takımlar kalır, hazır durumu sıfırlanır. Maç sürerken gelen
+takım seçip hazır verince oyuna girer. Maçta **Tab** basılıyken isimler ve pingler görünür. Oyuncu sayısı ve gol
+sınırı `src/config/RoomTuning.ts` içinde.
 
 Maçın sonucuna yalnızca sunucu karar verir. Tarayıcı tuşları (`PlayerCommand`) gönderir, saniyede 30 kez maçın durumunu
 (`SimulationSnapshot`) alır ve yumuşatarak gösterir. Durum ikili biçimde gider (`SnapshotCodec`, 3v3'te yaklaşık
@@ -37,7 +43,7 @@ kötü bir bağlantıyı taklit eder. **Tuşa anında tepki** kutusu önden hesa
 
 Maçı açan bilgisayara Node.js LTS ve `cloudflared` gerekir (`winget install --id Cloudflare.cloudflared -e`).
 `tools/host-match.bat` dosyasına çift tıklanınca oyun derlenir, maç açılır ve arkadaşlara gönderilecek link ekrana
-yazılır. Diğerleri yalnızca linki açar; modem ayarı gerekmez. Link her açılışta değişir ve bilen herkes girebilir.
+yazılır. Diğerleri yalnızca linki açar, ismini yazar ve takım seçer; modem ayarı gerekmez. Link her açılışta değişir ve bilen herkes girebilir.
 
 ## Klasörler
 
@@ -57,10 +63,11 @@ src/
     character/        Durumlar, denge, yürüyüş, zıplama, top sürme ve şut
     ball/  pitch/
   prediction/         Kendi oyuncunu ve topu tarayıcıda önden hesaplar, sunucuya göre düzeltir
+  room/               Oda bilgisi: oyuncular, takımlar, hazır durumu, maçı başlatma şartı
   network/            Tarayıcı ile sunucu arasındaki mesajlar ve bağlantı
     codec/            Maç durumunu küçük ikili biçime çevirir
     transport/        WebSocket hattı, yapay gecikme, veri ölçümü
-  server/             Maç sunucusu: oyuncu girişi, takımlar, tuşların işlenmesi, yayın
+  server/             Maç sunucusu: oda ve takımlar, maçın başlaması ve bitmesi, tuşların işlenmesi, yayın
   presentation/       Three.js görüntüsü, kamera, arayüz. Sadece snapshot okur.
   input/              Klavye ve fare -> PlayerCommand
   app/                Giriş noktası; tek oyunculu (startPractice) ve online (startOnline) mod
@@ -76,7 +83,7 @@ Ham dosya ve oyuna giden kopyası aynı alt klasörde durur:
 - **Genişletme:** Yeni hareket = yeni `MotionLayer`. Yeni durum = yeni `CharacterState`. Yeni oyuncu
   kaynağı (bot, ağ) = yeni `InputSource`. Mevcut sınıflar değişmez.
 - **Bağımlılık yönü:** `app -> presentation / input / network / prediction -> simulation -> config / shared` ve
-  `server -> network -> simulation`. Tarayıcı kodu sunucuyu, sunucu da görüntü kodunu bilmez.
+  `server -> network -> room -> simulation`. Tarayıcı kodu sunucuyu, sunucu da görüntü kodunu bilmez.
   `tests/architecture` bu yönü denetler.
 - **Güvenlik:** Oyunculardan gelen her mesaj `parseClientMessage` içinde denetlenir; simülasyona ham veri girmez.
 - **Sabit adım:** Simülasyon 60 tick çalışır, girdisi `PlayerCommand`, çıktısı `SimulationSnapshot`.

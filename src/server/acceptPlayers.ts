@@ -1,6 +1,6 @@
 import type { Server } from 'node:http';
 import { WebSocketServer } from 'ws';
-import { MATCH_FULL, encode } from '../network/messages';
+import { ROOM_FULL } from '../network/messages';
 import { parseClientMessage } from '../network/parseClientMessage';
 import type { MatchRoom } from './MatchRoom';
 
@@ -15,13 +15,12 @@ export const acceptPlayers = (server: Server, path: string, room: MatchRoom): We
     socket.on('error', () => undefined);
     const id = room.join({ send: (data) => socket.send(data) });
     if (id === null) {
-      socket.close(MATCH_FULL);
+      socket.close(ROOM_FULL);
       return;
     }
     socket.on('message', (data) => {
       const message = parseClientMessage(String(data));
-      if (message?.type === 'command') room.receive(id, message.sequence, message.command);
-      if (message?.type === 'ping') socket.send(encode({ type: 'pong', sentAt: message.sentAt }));
+      if (message) room.receive(id, message);
     });
     socket.on('close', () => room.leave(id));
   });

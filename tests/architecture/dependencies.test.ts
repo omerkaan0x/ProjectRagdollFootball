@@ -22,12 +22,17 @@ const violations = (folder: string, isForbidden: (target: string) => boolean): s
   );
 
 test('the simulation can run on a server: no rendering, input or app code', () => {
-  expect(violations('simulation', (target) => /^(three|lil-gui|presentation|input|app|network|prediction|server|ws)/.test(target))).toEqual([]);
+  expect(violations('simulation', (target) => /^(three|lil-gui|presentation|input|app|network|room|prediction|server|ws)/.test(target))).toEqual([]);
 });
 
 test('the prediction only builds on the simulation', () => {
   const isForeign = (target: string) => !/^(simulation|shared|config|prediction)\//.test(target);
   expect(violations('prediction', isForeign)).toEqual([]);
+});
+
+test('the rules of the room are the same for server and browser', () => {
+  const isForeign = (target: string) => !/^(simulation|shared|config|room)\//.test(target);
+  expect(violations('room', isForeign)).toEqual([]);
 });
 
 test('only the Jolt adapter knows the physics engine', () => {
@@ -47,6 +52,6 @@ test('the browser gets no server code', () => {
 });
 
 test('shared code and config depend on nothing above them', () => {
-  const isAbove = (target: string) => /^(simulation|prediction|presentation|input|app|network|server)\//.test(target);
+  const isAbove = (target: string) => /^(simulation|room|prediction|presentation|input|app|network|server)\//.test(target);
   expect([...violations('shared', isAbove), ...violations('config', isAbove)]).toEqual([]);
 });

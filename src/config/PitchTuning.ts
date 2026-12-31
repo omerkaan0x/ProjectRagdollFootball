@@ -36,7 +36,7 @@ export const createPitchTuning = (): PitchTuning => ({
   margin: 2.5,
   boardHeight: 1,
   fenceHeight: 9,
-  goal: { width: 5, height: 2.2, depth: 1.5, postRadius: 0.06 },
+  goal: { width: 4, height: 2, depth: 1.5, postRadius: 0.06 },
 });
 
 export const createBallTuning = (): BallTuning => ({

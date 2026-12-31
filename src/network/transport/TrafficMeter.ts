@@ -32,5 +32,5 @@ export class TrafficMeter {
   }
 }
 
-/** Our text messages are plain ASCII, one byte per character. */
+/** Our text messages are nearly always plain ASCII, one byte per character. */
 const sizeOf = (data: MessageData): number => (typeof data === 'string' ? data.length : data.byteLength);

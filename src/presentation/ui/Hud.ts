@@ -24,7 +24,8 @@ const CONTROLS: readonly ControlHint[] = [
 
 /** Score, shot power and balance of the local player. */
 export class Hud implements SnapshotView {
-  playerId: string | null = null;
+  private playerId: string | null = null;
+  private readonly root = document.createElement('div');
   private readonly score: HTMLElement;
   private readonly banner: HTMLElement;
   private readonly power: HTMLElement;
@@ -32,7 +33,7 @@ export class Hud implements SnapshotView {
   private readonly state: HTMLElement;
 
   constructor(container: HTMLElement, extraControls: readonly ControlHint[]) {
-    const root = document.createElement('div');
+    const { root } = this;
     root.className = 'hud';
     root.innerHTML = `
       <div class="hud-score" data-part="score"></div>
@@ -50,6 +51,13 @@ export class Hud implements SnapshotView {
     this.power = find('power');
     this.balance = find('balance');
     this.state = find('state');
+    this.follow(null);
+  }
+
+  /** Without a player there is nothing to show. */
+  follow(playerId: string | null): void {
+    this.playerId = playerId;
+    this.root.hidden = playerId === null;
   }
 
   update({ characters, score, celebrating }: SimulationSnapshot): void {

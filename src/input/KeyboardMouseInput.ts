@@ -19,6 +19,7 @@ export class KeyboardMouseInput implements InputSource {
   private yaw = 0;
   private pitch = 0;
   private readonly mouse: MouseCapture;
+  private isPaused = false;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -31,6 +32,18 @@ export class KeyboardMouseInput implements InputSource {
     addEventListener('mouseup', () => this.held.delete('Mouse'));
     addEventListener('mousemove', (event) => this.handleMouseMove(event));
     canvas.addEventListener('mousedown', (event) => this.handleMouseDown(event));
+  }
+
+  /** Keys and mouse belong to the page, for example while a menu is open. The player stands still. */
+  pause(): void {
+    this.isPaused = true;
+    this.held.clear();
+    this.pressed.clear();
+    this.mouse.release();
+  }
+
+  resume(): void {
+    this.isPaused = false;
   }
 
   sample(aimYaw: number): PlayerCommand {
@@ -76,7 +89,7 @@ export class KeyboardMouseInput implements InputSource {
   }
 
   private handleKeyDown(event: KeyboardEvent): void {
-    if (event.target instanceof HTMLInputElement) return;
+    if (this.isPaused || event.target instanceof HTMLInputElement) return;
     if (GAME_KEYS.has(event.code)) event.preventDefault();
     if (event.repeat) return;
     if (event.code === 'KeyR') this.onReset();
@@ -84,7 +97,7 @@ export class KeyboardMouseInput implements InputSource {
   }
 
   private handleMouseDown({ button }: MouseEvent): void {
-    if (button === 0 && this.mouse.handleClick()) this.press('Mouse');
+    if (!this.isPaused && button === 0 && this.mouse.handleClick()) this.press('Mouse');
   }
 
   private handleMouseMove({ movementX, movementY }: MouseEvent): void {
