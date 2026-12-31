@@ -122,6 +122,7 @@ test('messages that are broken or too long do not disturb the match', async () =
   const [player] = await connectTwo(addressOf(server));
   const attacker = new WebSocket(addressOf(server));
   await until(() => expect(server.room.clientCount).toBe(3));
+  await until(() => expect(attacker.readyState).toBe(WebSocket.OPEN));
   attacker.send('{');
   attacker.send('{"type":"command","sequence":1,"command":{"move":{"x":null},"aimYaw":0}}');
   attacker.send('{"type":"name","name":"<img src=x>"}');
