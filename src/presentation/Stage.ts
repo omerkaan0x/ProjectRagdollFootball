@@ -22,7 +22,9 @@ export class Stage {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
-    container.append(this.renderer.domElement);
+    // Extensions for dark pages put a filter on the picture that turns its colours around.
+    this.canvas.style.setProperty('filter', 'none', 'important');
+    container.append(this.canvas);
 
     this.scene.background = new Color(SKY);
     this.scene.fog = new Fog(SKY, 45, 110);
