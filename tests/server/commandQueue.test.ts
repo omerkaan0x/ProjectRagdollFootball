@@ -25,11 +25,11 @@ test('commands that arrive together are carried out one after the other', () => 
   expect(queue.acknowledged).toBe(3);
 });
 
-test('without a new command the player keeps going but does not jump again', () => {
+test('without a new command the player keeps going but does not jump or slide again', () => {
   const { queue, push } = createQueue();
-  push(1, { move: vec3(0, 0, 1), jump: true, shoot: true });
-  expect(queue.next().jump).toBe(true);
-  expect(queue.next()).toMatchObject({ jump: false, shoot: true, move: vec3(0, 0, 1) });
+  push(1, { move: vec3(0, 0, 1), jump: true, slide: true, shoot: true, lob: true });
+  expect(queue.next()).toMatchObject({ jump: true, slide: true });
+  expect(queue.next()).toMatchObject({ jump: false, slide: false, shoot: true, lob: true, move: vec3(0, 0, 1) });
   expect(queue.acknowledged).toBe(1);
 });
 
@@ -46,10 +46,10 @@ test('late commands are skipped without losing a short press, and one stays as a
   const { queue, push } = createQueue();
   push(1);
   for (let i = 0; i < 5; i++) queue.next();
-  push(1, { jump: true });
+  push(1, { jump: true, slide: true, lob: true });
   push(4);
-  expect(queue.next()).toMatchObject({ jump: true, aimYaw: 5 });
-  expect(queue.next()).toMatchObject({ jump: false, aimYaw: 6 });
+  expect(queue.next()).toMatchObject({ jump: true, slide: true, lob: true, aimYaw: 5 });
+  expect(queue.next()).toMatchObject({ jump: false, slide: false, lob: false, aimYaw: 6 });
 });
 
 test('a queue that is longer than necessary becomes shorter again', () => {

@@ -22,8 +22,7 @@ export class JumpingState implements CharacterState {
   }
 
   update({ balance, sensors, ragdoll }: StateContext, _command: PlayerCommand, dt: number): CharacterStateName {
-    // Take-off and landing are vertical shocks of the player's own making; only sideways hits count.
-    balance.update(sensors.sidewaysImpact, sensors.chestUp, dt);
+    balance.update(sensors.blow, sensors.chestUp, dt);
     this.jump.update({ isNearGround: sensors.airTime === 0, verticalSpeed: sensors.velocity.y }, dt);
     if (balance.balance <= 0 || balance.isTilted || this.jump.isStuckInAir) return 'fallen';
     this.push(ragdoll);

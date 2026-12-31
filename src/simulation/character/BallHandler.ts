@@ -13,7 +13,7 @@ import type { TouchPose } from './dribble/TouchPose';
 import type { Heading } from './Heading';
 import type { BallStriker } from './kick/BallStriker';
 import type { BootGrip } from './kick/BootGrip';
-import type { KickController, KickPhase } from './kick/KickController';
+import type { KickController, KickKind, KickPhase } from './kick/KickController';
 import type { KickPose } from './kick/KickPose';
 import type { GaitClock } from './motion/GaitClock';
 
@@ -82,7 +82,7 @@ export class BallHandler {
     const situation = this.assess(ball);
     const kickPose = this.shoot(command, ball, situation, dt);
     const isBusyKicking = isOneOf(kick.phase, 'striking', 'recovering');
-    const touch = isBusyKicking ? this.stopDribbling(ball) : this.dribble(ball, situation, kickPose, dt);
+    const touch = isBusyKicking ? this.followThrough(ball) : this.dribble(ball, situation, kickPose, dt);
     grip.glide(kick.canStrike ? kick.kickingSide : dribble.swingingSide);
     const isDribbling = !isBusyKicking && this.parts.plan.nextTouchIn(situation) !== Infinity && dribble.isActive;
     return { kick: kickPose, touch, ball: isDribbling ? this.parts.heading.toLocal(situation.position) : null };
@@ -133,6 +133,13 @@ export class BallHandler {
     return pose;
   }
 
+  /** A lob rises slowly past the swinging leg, which must not hit the ball a second time. */
+  private followThrough(ball: RigidBody): null {
+    this.parts.dribble.cancel();
+    this.parts.guard.protect(ball, this.hasStruckBall && this.parts.kick.kind === 'lob');
+    return null;
+  }
+
   private stopDribbling(ball: RigidBody): null {
     this.parts.dribble.cancel();
     this.parts.guard.protect(ball, false);
@@ -156,7 +163,7 @@ export class BallHandler {
     const { kick, heading, sensors } = this.parts;
     const pose = kick.update(
       {
-        shoot: command.shoot,
+        wanted: wantedKick(command),
         ball: heading.toLocal(position),
         speed: length(horizontal(sensors.velocity)),
         rearFoot: this.findRearFoot(),
@@ -172,6 +179,7 @@ export class BallHandler {
     const { kick, striker, ragdoll, dribble } = this.parts;
     const left = rotate(rotationY(command.aimYaw), UNIT_X);
     this.hasStruckBall = striker.tryStrike(ball, {
+      kind: kick.kind,
       foot: ragdoll.part(footOf(kick.kickingSide)),
       power: kick.power,
       aimYaw: command.aimYaw,
@@ -188,5 +196,7 @@ export class BallHandler {
     return gap.z < 0 ? 'left' : 'right';
   }
 }
+
+const wantedKick = ({ shoot, lob }: PlayerCommand): KickKind | null => (shoot ? 'shot' : lob ? 'lob' : null);
 
 const isOneOf = (phase: KickPhase, ...phases: readonly KickPhase[]): boolean => phases.includes(phase);

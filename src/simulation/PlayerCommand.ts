@@ -7,7 +7,11 @@ export interface PlayerCommand {
   readonly sprint: boolean;
   /** Held to charge, released to shoot. */
   readonly shoot: boolean;
+  /** Like `shoot`, but sends the ball high through the air. */
+  readonly lob: boolean;
   readonly jump: boolean;
+  /** Slides feet first in the direction the player is facing. */
+  readonly slide: boolean;
   readonly dive: boolean;
   /** World yaw in radians. 0 looks along +Z. */
   readonly aimYaw: number;
@@ -17,7 +21,9 @@ export const IDLE_COMMAND: PlayerCommand = {
   move: ZERO,
   sprint: false,
   shoot: false,
+  lob: false,
   jump: false,
+  slide: false,
   dive: false,
   aimYaw: 0,
 };

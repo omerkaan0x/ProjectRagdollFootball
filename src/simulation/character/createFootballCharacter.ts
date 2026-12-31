@@ -26,14 +26,18 @@ import { GaitLayer } from './motion/layers/GaitLayer';
 import { GetUpLayer } from './motion/layers/GetUpLayer';
 import { JumpLayer } from './motion/layers/JumpLayer';
 import { KickLayer } from './motion/layers/KickLayer';
+import { SlideLayer } from './motion/layers/SlideLayer';
 import { StaggerLayer } from './motion/layers/StaggerLayer';
 import { StanceLayer } from './motion/layers/StanceLayer';
 import { PoseComposer } from './motion/PoseComposer';
+import { BodyGrip } from './slide/BodyGrip';
+import { SlideController } from './slide/SlideController';
 import { BalancedState } from './states/BalancedState';
 import { CharacterStateMachine } from './states/CharacterStateMachine';
 import { FallenState } from './states/FallenState';
 import { GettingUpState } from './states/GettingUpState';
 import { JumpingState } from './states/JumpingState';
+import { SlidingState } from './states/SlidingState';
 import { VelocityPlanner } from './VelocityPlanner';
 
 export interface CharacterSpawn {
@@ -62,6 +66,7 @@ export const createFootballCharacter = (
   const kickLayer = new KickLayer(footballerLeg);
   const stagger = new StaggerLayer();
   const jump = new JumpController(config.jump, physics.gravity);
+  const slide = new SlideController(config.slide);
   const states = new CharacterStateMachine(
     {
       balanced: new BalancedState(
@@ -73,6 +78,7 @@ export const createFootballCharacter = (
         [stance, gaitLayer, new JumpLayer(config.jump, footballerLeg, jump), kickLayer, stagger],
         jump,
       ),
+      sliding: new SlidingState([stance, new SlideLayer(slide)], slide, new BodyGrip(ragdoll, footballerSkeleton)),
       fallen: new FallenState([new FallenLayer()], ragdollTuning.fall),
       gettingUp: new GettingUpState([stance, new GetUpLayer(footballerLeg)], ragdollTuning.fall),
     },

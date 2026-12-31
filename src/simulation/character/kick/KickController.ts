@@ -4,10 +4,14 @@ import type { Side } from '../../ragdoll/SkeletonDefinition';
 import type { FootTarget } from '../motion/MotionFrame';
 import type { KickPose } from './KickPose';
 
+/** `shot` is hard and flat, `lob` flies over the others. */
+export type KickKind = 'shot' | 'lob';
+
 export type KickPhase = 'idle' | 'charging' | 'striking' | 'recovering';
 
 export interface KickInput {
-  readonly shoot: boolean;
+  /** The kick whose button is held, or `null`. */
+  readonly wanted: KickKind | null;
   /** Ball centre in heading space. */
   readonly ball: Vec3;
   readonly speed: number;
@@ -30,6 +34,7 @@ export class KickController {
   private currentPhase: KickPhase = 'idle';
   private elapsed = 0;
   private charge = 0;
+  private currentKind: KickKind = 'shot';
   private side: Side = 'right';
   private contactPoint: Vec3 = vec3(0, 0, 0);
 
@@ -49,6 +54,10 @@ export class KickController {
     return this.charge;
   }
 
+  get kind(): KickKind {
+    return this.currentKind;
+  }
+
   get kickingSide(): Side {
     return this.side;
   }
@@ -62,11 +71,11 @@ export class KickController {
     this.elapsed += dt;
     switch (this.currentPhase) {
       case 'idle':
-        if (input.shoot) this.beginCharge(input.ball);
+        if (input.wanted) this.beginCharge(input.wanted, input.ball);
         return null;
       case 'charging':
         this.charge = Math.min(1, this.charge + dt / this.tuning.chargeTime);
-        if (!input.shoot) return this.beginStrike(input);
+        if (input.wanted !== this.currentKind) return this.beginStrike(input);
         return this.chargePose(input.speed);
       case 'striking': {
         const t = clamp(this.elapsed / this.tuning.strikeTime, 0, 1);
@@ -87,7 +96,8 @@ export class KickController {
     this.elapsed = 0;
   }
 
-  private beginCharge(ball: Vec3): void {
+  private beginCharge(kind: KickKind, ball: Vec3): void {
+    this.currentKind = kind;
     this.side = length(horizontal(ball)) < this.tuning.aimReach * 1.5 && ball.x > 0.03 ? 'left' : 'right';
     this.charge = 0;
     this.enter('charging');

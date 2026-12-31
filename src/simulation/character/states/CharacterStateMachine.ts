@@ -18,6 +18,7 @@ export class CharacterStateMachine {
   update(context: StateContext, command: PlayerCommand, dt: number): void {
     const next = this.active.update(context, command, dt);
     if (next === this.active.name) return;
+    this.active.exit?.();
     this.active = this.states[next];
     this.active.enter(context);
   }

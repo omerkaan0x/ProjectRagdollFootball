@@ -5,6 +5,7 @@ import type { FootballCharacter } from './character/FootballCharacter';
 import type { PhysicsWorld } from './physics/PhysicsWorld';
 import type { GoalDetector } from './pitch/GoalDetector';
 import { IDLE_COMMAND, type PlayerCommand } from './PlayerCommand';
+import type { MatchRule } from './rules/MatchRule';
 import type { SimulationSnapshot } from './SimulationSnapshot';
 import type { Score, Team } from './Team';
 
@@ -25,6 +26,7 @@ export class MatchSimulation {
     readonly ball: Football,
     private readonly createCharacter: (spawn: CharacterSpawn) => FootballCharacter,
     private readonly goals: GoalDetector,
+    private readonly rules: readonly MatchRule[],
     readonly dt: number,
   ) {}
 
@@ -57,6 +59,7 @@ export class MatchSimulation {
     for (const character of this.squad) {
       character.update(commands.get(character.id) ?? IDLE_COMMAND, this.ball.body, this.dt);
     }
+    this.rules.forEach((rule) => rule.apply(this.squad, this.dt));
     this.ball.applyEnvironment(this.dt);
     this.world.step(this.dt);
     this.updateScore();

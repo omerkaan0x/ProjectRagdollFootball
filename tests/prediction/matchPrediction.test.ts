@@ -63,6 +63,23 @@ test('a jump is visible at once', async () => {
   expect(client.player.state).toBe('balanced');
 });
 
+test('a slide is visible at once and ends where the server says', async () => {
+  const session = await open();
+  const [client] = session.clients as [OnlineClient];
+  session.run(1, [{ move: LEFT, sprint: true }]);
+  let frames = 0;
+  let slidAt = Infinity;
+  const look = () => {
+    frames++;
+    if (client.player.state === 'sliding') slidAt = Math.min(slidAt, frames);
+  };
+  session.run(1 / 60, [{ move: LEFT, sprint: true, slide: true }], look);
+  session.run(3, [], look);
+  expect(slidAt).toBeLessThan(5);
+  expect(client.player.state).toBe('balanced');
+  expect(distance(placeOf(client.player), placeOf(session.onServer(client)))).toBeLessThan(0.1);
+});
+
 test('after a run without the ball the player stands where the server says', async () => {
   const session = await open();
   const [client] = session.clients as [OnlineClient];

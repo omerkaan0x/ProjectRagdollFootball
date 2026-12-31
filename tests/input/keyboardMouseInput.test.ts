@@ -1,0 +1,60 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { KeyboardMouseInput } from '../../src/input/KeyboardMouseInput';
+
+type Listener = (event: object) => void;
+const LEFT = { button: 0 };
+const RIGHT = { button: 2 };
+
+let listeners: Map<string, Listener[]>;
+const listen = (type: string, listener: Listener): void => void listeners.set(type, [...(listeners.get(type) ?? []), listener]);
+const fire = (type: string, event: object): void => listeners.get(type)?.forEach((listener) => listener(event));
+const pressKey = (code: string): void => fire('keydown', { code, repeat: false, preventDefault: () => undefined });
+
+const createInput = (): KeyboardMouseInput => {
+  const canvas = { addEventListener: listen } as unknown as HTMLCanvasElement;
+  vi.stubGlobal('document', { pointerLockElement: canvas, exitPointerLock: () => undefined });
+  return new KeyboardMouseInput(canvas);
+};
+
+beforeEach(() => {
+  listeners = new Map();
+  vi.stubGlobal('addEventListener', listen);
+  vi.stubGlobal('HTMLInputElement', class {});
+});
+afterEach(() => vi.unstubAllGlobals());
+
+test('the left button shoots and the right one lobs, each until it is let go', () => {
+  const input = createInput();
+  fire('mousedown', RIGHT);
+  expect(input.sample(0)).toMatchObject({ shoot: false, lob: true });
+  fire('mouseup', LEFT);
+  expect(input.sample(0)).toMatchObject({ shoot: false, lob: true });
+  fire('mouseup', RIGHT);
+  expect(input.sample(0)).toMatchObject({ shoot: false, lob: false });
+  fire('mousedown', LEFT);
+  expect(input.sample(0)).toMatchObject({ shoot: true, lob: false });
+});
+
+test('E slides once per press and does not turn the camera', () => {
+  const input = createInput();
+  pressKey('KeyE');
+  expect(input.consumeLook(0.1).yaw).toBe(0);
+  expect(input.sample(0).slide).toBe(true);
+  expect(input.sample(0).slide).toBe(false);
+});
+
+test('while a menu is open, neither button nor key reaches the player', () => {
+  const input = createInput();
+  input.pause();
+  fire('mousedown', RIGHT);
+  pressKey('KeyE');
+  input.resume();
+  expect(input.sample(0)).toMatchObject({ lob: false, slide: false });
+});
+
+test('the right button does not open the menu of the browser', () => {
+  createInput();
+  const preventDefault = vi.fn();
+  fire('contextmenu', { preventDefault });
+  expect(preventDefault).toHaveBeenCalled();
+});

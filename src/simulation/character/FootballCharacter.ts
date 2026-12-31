@@ -1,4 +1,4 @@
-import { ZERO, compose, horizontal, length, rotationX, rotationY, rotationZ, type Vec3 } from '../../shared/math';
+import { compose, horizontal, length, rotationX, rotationY, rotationZ, type Vec3 } from '../../shared/math';
 import type { RigidBody } from '../physics/RigidBody';
 import type { PlayerCommand } from '../PlayerCommand';
 import type { Ragdoll } from '../ragdoll/Ragdoll';
@@ -27,6 +27,9 @@ export interface CharacterParts {
   readonly ballHandler: BallHandler;
 }
 
+/** Height of a unit vector along the spine above which somebody is not lying or falling. */
+const UPRIGHT = 0.6;
+
 const NO_BALL_POSE: BallPose = { kick: null, touch: null, ball: null };
 
 /** Connects input, body state and motion. The behaviour itself lives in the injected parts. */
@@ -46,7 +49,7 @@ export class FootballCharacter {
   update(command: PlayerCommand, ball: RigidBody, dt: number): void {
     const { sensors, states, gait } = this.parts;
     this.time += dt;
-    sensors.update(dt);
+    sensors.update(this.course, dt);
     states.update(this.stateContext, command, dt);
     gait.advance(length(horizontal(sensors.velocity)), dt);
 
@@ -59,9 +62,37 @@ export class FootballCharacter {
     return this.parts.states.current.isControllable;
   }
 
+  get isSliding(): boolean {
+    return this.parts.states.current.name === 'sliding';
+  }
+
+  get isUpright(): boolean {
+    return this.parts.sensors.chestUp.y > UPRIGHT;
+  }
+
+  /** On the ground, below the middle of the body. */
+  get position(): Vec3 {
+    return horizontal(this.parts.sensors.pelvis.position);
+  }
+
+  /** The velocity that the player is trying to reach, also when something is in the way. */
+  get course(): Vec3 {
+    return this.parts.planner.velocity;
+  }
+
+  /** The velocity of the body a moment ago, which a collision has not changed yet. */
+  get velocityBefore(): Vec3 {
+    return this.parts.sensors.blow.velocityBefore;
+  }
+
   /** How often the player has touched or shot the ball so far. */
   get ballContacts(): number {
     return this.parts.ballHandler.contactCount;
+  }
+
+  /** Takes balance away: 1 makes a standing player fall. */
+  shake(shock: number): void {
+    this.parts.balance.shake(shock);
   }
 
   /** Moves the whole body without changing its pose or its speed. */
@@ -146,7 +177,7 @@ export class FootballCharacter {
               rotationX(frame.leanForward),
               rotationZ(-frame.leanSideways),
             ),
-            velocity: state.isControllable ? planner.velocity : ZERO,
+            velocity: state.ownVelocity ?? planner.velocity,
             height: frame.pelvisHeight,
             uprightStrength: strength.upright,
             supportStrength: strength.support,

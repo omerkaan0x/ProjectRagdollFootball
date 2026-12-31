@@ -6,6 +6,7 @@ import './hud.css';
 const STATE_LABELS: Record<CharacterStateName, string> = {
   balanced: 'Ayakta',
   jumping: 'Havada',
+  sliding: 'Kayıyor',
   fallen: 'Yerde',
   gettingUp: 'Kalkıyor',
 };
@@ -17,9 +18,11 @@ const CONTROLS: readonly ControlHint[] = [
   ['Shift', 'Koş'],
   ['Boşluk', 'Zıpla'],
   ['Sol tık', 'Basılı tut, bırak: şut'],
+  ['Sağ tık', 'Basılı tut, bırak: havadan orta'],
   ['A / D + şut', 'Falso'],
+  ['E', 'Kayarak müdahale'],
   ['F', 'Kendini at'],
-  ['Fare / Q E', 'Kamera'],
+  ['Fare / Z C', 'Kamera'],
 ];
 
 /** Score, shot power and balance of the local player. */

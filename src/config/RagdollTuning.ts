@@ -12,10 +12,22 @@ export interface PelvisDriveTuning {
 }
 
 export interface BalanceTuning {
-  /** Speed change (m/s) within one tick that takes away all balance. */
+  /**
+   * Speed change (m/s) of the torso in a blow that knocks over a player who stands or walks. Two walkers who
+   * meet head-on cause up to 3.7, brushing past somebody less than 1.
+   */
   knockdownImpact: number;
-  /** Smaller speed changes are ignored: they are normal running and turning. */
+  /** The same at a run, where the feet hardly touch the ground. Running straight into somebody causes 3 to 7. */
+  runningKnockdownImpact: number;
+  /** m/s up to which a player is as steady as when standing, and from which they count as running. */
+  steadySpeed: number;
+  runningSpeed: number;
+  /** Smaller speed changes are ignored: they are normal running and jostling. */
   ignoredImpact: number;
+  /** m/s from which running straight into another player knocks both over. */
+  crashSpeed: number;
+  /** Seconds a player can be stuck between two others, or between one and the boards, before falling. */
+  squeezeTime: number;
   /** Balance regained per second, where 1 is full balance. */
   recoveryRate: number;
   /** Chest tilt from upright, in degrees, that counts as falling. */
@@ -56,8 +68,13 @@ export const createRagdollTuning = (): RagdollTuning => ({
     uprightDamping: 260,
   },
   balance: {
-    knockdownImpact: 2.6,
-    ignoredImpact: 0.7,
+    knockdownImpact: 3.9,
+    runningKnockdownImpact: 2.9,
+    steadySpeed: 3,
+    runningSpeed: 5,
+    ignoredImpact: 1.9,
+    crashSpeed: 4.5,
+    squeezeTime: 0.35,
     recoveryRate: 1.4,
     maxTilt: 58,
     tiltTime: 0.2,

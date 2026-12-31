@@ -15,8 +15,8 @@ const hitRate = async (sprint: boolean, holdTime: number): Promise<number> => {
     driver.run(holdTime, { ...running, shoot: true });
     let peak = 0;
     driver.run(0.5, running, () => (peak = Math.max(peak, driver.ballVelocity.z)));
-    const { minSpeed, maxSpeed, chargeTime, aimAssist } = driver.config.kick;
-    const promised = lerp(minSpeed, maxSpeed, Math.min(1, holdTime / chargeTime));
+    const { shot, chargeTime, aimAssist } = driver.config.kick;
+    const promised = lerp(shot.minSpeed, shot.maxSpeed, Math.min(1, holdTime / chargeTime));
     if (peak > promised * aimAssist * 0.93) hits++;
   }
   return hits / STRIDE_MOMENTS.length;

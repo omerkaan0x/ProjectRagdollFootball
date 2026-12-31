@@ -34,7 +34,7 @@ export class GettingUpState implements CharacterState {
 
   update({ balance, sensors }: StateContext, _command: PlayerCommand, dt: number): CharacterStateName {
     this.elapsed += dt;
-    balance.update(sensors.impact, sensors.chestUp, dt);
+    balance.update(sensors.blow, sensors.chestUp, dt);
     if (balance.balance <= 0) return 'fallen';
     if (this.standProgress < 1) return 'gettingUp';
     balance.reset();

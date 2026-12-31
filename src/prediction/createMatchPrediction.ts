@@ -10,7 +10,7 @@ export const createMatchPrediction = async (
   tuning: PredictionTuning,
 ): Promise<MatchPrediction> => {
   // Whether a hit knocks the player over is up to the server: here the other bodies are slightly out of date.
-  const balance = { ...config.ragdoll.balance, knockdownImpact: Infinity };
+  const balance = { ...config.ragdoll.balance, knockdownImpact: Infinity, runningKnockdownImpact: Infinity };
   const careful: GameConfig = { ...config, ragdoll: { ...config.ragdoll, balance } };
   const world = new PredictedWorld(await createField(careful), careful, footballerSkeleton, tuning.bodyRange);
   return new MatchPrediction(tuning, world);

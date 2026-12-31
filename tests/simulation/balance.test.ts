@@ -11,10 +11,18 @@ test('stands still without drifting or falling', async () => {
   expect(Math.hypot(pelvis.x, pelvis.z)).toBeLessThan(0.05);
 });
 
-test('a light push staggers but does not knock over', async () => {
+test('a small knock does not even stagger', async () => {
   const driver = await MatchDriver.create();
   driver.run(1);
-  driver.body('chest').addImpulse(vec3(25, 0, 0));
+  driver.body('chest').addImpulse(vec3(30, 0, 0));
+  driver.run(0.5, {}, () => expect(driver.player.balance).toBe(1));
+  expect(driver.player.state).toBe('balanced');
+});
+
+test('a firm push staggers but does not knock over', async () => {
+  const driver = await MatchDriver.create();
+  driver.run(1);
+  driver.body('chest').addImpulse(vec3(90, 0, 0));
   driver.run(0.05);
   expect(driver.player.balance).toBeLessThan(1);
   driver.run(2);

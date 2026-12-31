@@ -30,7 +30,7 @@ const playWildMatch = async (onSnapshot: (snapshot: ReturnType<typeof codec.deco
     const commands = spawns.map(({ id, yaw }, index) => {
       const move = vec3(Math.sin(tick / 40 + index), 0, Math.cos(yaw) * 0.8);
       const command = { ...IDLE_COMMAND, move, aimYaw: yaw, sprint: index < 3, shoot: tick % 60 < 40 };
-      return [id, { ...command, jump: tick === 50 + index * 9, dive: index === 4 && tick === 100 }] as const;
+      return [id, { ...command, jump: tick === 50 + index * 9, slide: index === 1 && tick === 90, dive: index === 4 && tick === 100 }] as const;
     });
     match.step(new Map(commands));
     if (tick % 5 === 0) onSnapshot(match.snapshot());

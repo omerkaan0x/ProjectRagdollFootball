@@ -4,7 +4,16 @@ import { parseClientMessage } from '../../src/network/parseClientMessage';
 import { length, vec3 } from '../../src/shared/math';
 import type { PlayerCommand } from '../../src/simulation/PlayerCommand';
 
-const COMMAND: PlayerCommand = { move: vec3(0.6, 0, -0.8), sprint: true, shoot: false, jump: true, dive: false, aimYaw: 1.2 };
+const COMMAND: PlayerCommand = {
+  move: vec3(0.6, 0, -0.8),
+  sprint: true,
+  shoot: false,
+  lob: true,
+  jump: true,
+  slide: true,
+  dive: false,
+  aimYaw: 1.2,
+};
 
 const parseCommand = (text: string): PlayerCommand | undefined => {
   const message = parseClientMessage(text);
@@ -18,7 +27,7 @@ test('a command arrives the way it was sent', () => {
   const command = parseCommand(encode({ type: 'command', sequence: 7, command: COMMAND }))!;
   expect(command.move.x).toBeCloseTo(0.6);
   expect(command.move.z).toBeCloseTo(-0.8);
-  expect(command).toMatchObject({ sprint: true, shoot: false, jump: true, dive: false });
+  expect(command).toMatchObject({ sprint: true, shoot: false, lob: true, jump: true, slide: true, dive: false });
   expect(command.aimYaw).toBeCloseTo(1.2);
 });
 
@@ -74,6 +83,11 @@ test.each([[{ aimYaw: 'left' }], [{ aimYaw: null }], [{ move: { x: null, z: 0 } 
 test('nobody can run faster, fly or press keys with strange values', () => {
   expect(length(parseWith({ move: { x: 90, y: 50, z: 90 } })!.move)).toBeCloseTo(1);
   expect(parseWith({ move: { x: 0, y: 50, z: 0 } })!.move.y).toBe(0);
-  expect(parseWith({ sprint: 'yes', shoot: 1 })).toMatchObject({ sprint: false, shoot: false });
+  expect(parseWith({ sprint: 'yes', shoot: 1, lob: 'on', slide: {} })).toMatchObject({
+    sprint: false,
+    shoot: false,
+    lob: false,
+    slide: false,
+  });
   expect(Math.abs(parseWith({ aimYaw: 1e12 })!.aimYaw)).toBeLessThanOrEqual(Math.PI);
 });

@@ -60,7 +60,8 @@ src/
   simulation/         Oyunun kendisi. Three.js ve tarayıcı bilmez; sunucuda da çalışır.
     physics/          Fizik arayüzleri; jolt/ bunların tek uygulaması
     ragdoll/          İskelet, eklem sınırları, kas güçleri
-    character/        Durumlar, denge, yürüyüş, zıplama, top sürme ve şut
+    character/        Durumlar, denge, yürüyüş, zıplama, kayma, top sürme, şut ve orta
+    rules/            Oyuncular arasında olanlar: çarpışma, sıkışma, kayarak müdahale
     ball/  pitch/
   prediction/         Kendi oyuncunu ve topu tarayıcıda önden hesaplar, sunucuya göre düzeltir
   room/               Oda bilgisi: oyuncular, takımlar, hazır durumu, maçı başlatma şartı
@@ -80,8 +81,8 @@ Ham dosya ve oyuna giden kopyası aynı alt klasörde durur:
 ## Kod kuralları
 
 - **Tek sorumluluk:** Her sınıf tek iş yapar; bağımlılıklarını dışarıdan alır.
-- **Genişletme:** Yeni hareket = yeni `MotionLayer`. Yeni durum = yeni `CharacterState`. Yeni oyuncu
-  kaynağı (bot, ağ) = yeni `InputSource`. Mevcut sınıflar değişmez.
+- **Genişletme:** Yeni hareket = yeni `MotionLayer`. Yeni durum = yeni `CharacterState`. Oyuncular arasında yeni
+  bir kural = yeni `MatchRule`. Yeni oyuncu kaynağı (bot, ağ) = yeni `InputSource`. Mevcut sınıflar değişmez.
 - **Bağımlılık yönü:** `app -> presentation / input / network / prediction -> simulation -> config / shared` ve
   `server -> network -> room -> simulation`. Tarayıcı kodu sunucuyu, sunucu da görüntü kodunu bilmez.
   `tests/architecture` bu yönü denetler.

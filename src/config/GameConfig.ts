@@ -5,6 +5,7 @@ import { createLocomotionTuning, type LocomotionTuning } from './LocomotionTunin
 import { createPhysicsTuning, type PhysicsTuning } from './PhysicsTuning';
 import { createBallTuning, createPitchTuning, type BallTuning, type PitchTuning } from './PitchTuning';
 import { createRagdollTuning, type RagdollTuning } from './RagdollTuning';
+import { createSlideTuning, type SlideTuning } from './SlideTuning';
 
 /** All gameplay numbers. Each system receives only the section it needs. */
 export interface GameConfig {
@@ -12,6 +13,7 @@ export interface GameConfig {
   readonly ragdoll: RagdollTuning;
   readonly locomotion: LocomotionTuning;
   readonly jump: JumpTuning;
+  readonly slide: SlideTuning;
   readonly kick: KickTuning;
   readonly dribble: DribbleTuning;
   readonly ball: BallTuning;
@@ -23,6 +25,7 @@ export const createGameConfig = (): GameConfig => ({
   ragdoll: createRagdollTuning(),
   locomotion: createLocomotionTuning(),
   jump: createJumpTuning(),
+  slide: createSlideTuning(),
   kick: createKickTuning(),
   dribble: createDribbleTuning(),
   ball: createBallTuning(),

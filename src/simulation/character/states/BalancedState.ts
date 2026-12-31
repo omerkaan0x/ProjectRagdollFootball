@@ -22,13 +22,15 @@ export class BalancedState implements CharacterState {
 
   update(context: StateContext, command: PlayerCommand, dt: number): CharacterStateName {
     const { balance, sensors } = context;
-    balance.update(sensors.impact, sensors.chestUp, dt);
+    balance.update(sensors.blow, sensors.chestUp, dt);
     if (command.dive) {
       this.dive(context);
       return 'fallen';
     }
     if (balance.balance <= 0 || balance.isTilted) return 'fallen';
-    return command.jump && !this.isAirborne(context) ? 'jumping' : 'balanced';
+    if (this.isAirborne(context)) return 'balanced';
+    if (command.slide) return 'sliding';
+    return command.jump ? 'jumping' : 'balanced';
   }
 
   strength(context: StateContext): BodyStrength {

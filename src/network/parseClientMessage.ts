@@ -45,14 +45,16 @@ const parseName = ({ name: value }: Record<string, unknown>): ClientMessage | nu
 
 const parseCommand = (value: unknown): PlayerCommand | null => {
   if (!isRecord(value)) return null;
-  const { sprint, shoot, jump, dive, aimYaw } = value;
+  const { sprint, shoot, lob, jump, slide, dive, aimYaw } = value;
   const move = parseMove(value.move);
   if (!move || !isFiniteNumber(aimYaw)) return null;
   return {
     move,
     sprint: sprint === true,
     shoot: shoot === true,
+    lob: lob === true,
     jump: jump === true,
+    slide: slide === true,
     dive: dive === true,
     aimYaw: wrapAngle(aimYaw),
   };

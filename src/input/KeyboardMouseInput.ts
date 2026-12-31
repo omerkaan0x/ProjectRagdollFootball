@@ -12,6 +12,9 @@ const MOUSE_SENSITIVITY = 0.0025;
 const KEY_TURN_SPEED = 2.4;
 const GAME_KEYS = new Set(['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
+/** Names for `MouseEvent.button`. */
+const MOUSE_BUTTONS: Readonly<Record<number, string>> = { 0: 'MouseLeft', 2: 'MouseRight' };
+
 export class KeyboardMouseInput implements InputSource {
   private readonly held = new Set<string>();
   /** Presses since the last tick, so that a quick tap between two ticks is not lost. */
@@ -29,9 +32,10 @@ export class KeyboardMouseInput implements InputSource {
     addEventListener('keydown', (event) => this.handleKeyDown(event));
     addEventListener('keyup', ({ code }) => this.held.delete(code));
     addEventListener('blur', () => this.held.clear());
-    addEventListener('mouseup', () => this.held.delete('Mouse'));
+    addEventListener('mouseup', ({ button }) => this.held.delete(MOUSE_BUTTONS[button] ?? ''));
     addEventListener('mousemove', (event) => this.handleMouseMove(event));
     canvas.addEventListener('mousedown', (event) => this.handleMouseDown(event));
+    canvas.addEventListener('contextmenu', (event) => event.preventDefault());
   }
 
   /** Keys and mouse belong to the page, for example while a menu is open. The player stands still. */
@@ -50,9 +54,11 @@ export class KeyboardMouseInput implements InputSource {
     const command: PlayerCommand = {
       move: this.moveDirection(aimYaw),
       sprint: this.isActive('ShiftLeft', 'ShiftRight'),
-      shoot: this.isActive('Mouse'),
+      shoot: this.isActive('MouseLeft'),
+      lob: this.isActive('MouseRight'),
       // A press, not a hold: keeping the key down must not bounce the player.
       jump: this.pressed.has('Space'),
+      slide: this.pressed.has('KeyE'),
       dive: this.pressed.has('KeyF'),
       aimYaw,
     };
@@ -62,7 +68,7 @@ export class KeyboardMouseInput implements InputSource {
 
   /** Camera movement since the last call. */
   consumeLook(dt: number): LookDelta {
-    const keyTurn = this.axis(['KeyQ'], ['KeyE']) * KEY_TURN_SPEED * dt;
+    const keyTurn = this.axis(['KeyZ'], ['KeyC']) * KEY_TURN_SPEED * dt;
     const look = { yaw: this.yaw + keyTurn, pitch: this.pitch };
     this.yaw = this.pitch = 0;
     return look;
@@ -97,7 +103,8 @@ export class KeyboardMouseInput implements InputSource {
   }
 
   private handleMouseDown({ button }: MouseEvent): void {
-    if (!this.isPaused && button === 0 && this.mouse.handleClick()) this.press('Mouse');
+    const code = MOUSE_BUTTONS[button];
+    if (!this.isPaused && code && this.mouse.handleClick()) this.press(code);
   }
 
   private handleMouseMove({ movementX, movementY }: MouseEvent): void {

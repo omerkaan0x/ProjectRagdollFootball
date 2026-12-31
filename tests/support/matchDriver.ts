@@ -26,7 +26,12 @@ export class MatchDriver {
   }
 
   run(seconds: number, command: Partial<PlayerCommand> = {}, onTick?: () => void): void {
-    const commands = new Map([[PLAYER_ID, { ...IDLE_COMMAND, ...command }]]);
+    this.runAll(seconds, { [PLAYER_ID]: command }, onTick);
+  }
+
+  /** One command per player id; the others stand still. */
+  runAll(seconds: number, wanted: Readonly<Record<string, Partial<PlayerCommand>>>, onTick?: () => void): void {
+    const commands = new Map(Object.entries(wanted).map(([id, command]) => [id, { ...IDLE_COMMAND, ...command }]));
     const ticks = Math.round(seconds / this.match.dt);
     for (let i = 0; i < ticks; i++) {
       this.match.step(commands);
@@ -35,7 +40,11 @@ export class MatchDriver {
   }
 
   get player() {
-    return this.match.snapshot().characters[0]!;
+    return this.characterOf(PLAYER_ID);
+  }
+
+  characterOf(id: string) {
+    return this.match.snapshot().characters.find((character) => character.id === id)!;
   }
 
   part(name: PartName): Transform {
