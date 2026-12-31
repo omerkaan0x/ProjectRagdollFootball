@@ -1,0 +1,92 @@
+import type { GameConfig } from '../config/GameConfig';
+import type { LookDelta } from '../input/KeyboardMouseInput';
+import { CameraRig } from '../presentation/CameraRig';
+import { loadModel } from '../presentation/loadModel';
+import type { SnapshotView } from '../presentation/SnapshotView';
+import { Stage } from '../presentation/Stage';
+import { Hud, type ControlHint } from '../presentation/ui/Hud';
+import { BallView } from '../presentation/views/BallView';
+import { CharacterView, type KitColours } from '../presentation/views/CharacterView';
+import { ColliderView } from '../presentation/views/ColliderView';
+import { PitchView } from '../presentation/views/PitchView';
+import { SquadView } from '../presentation/views/SquadView';
+import { ZERO } from '../shared/math';
+import { footballerSkeleton } from '../simulation/ragdoll/footballerSkeleton';
+import type { SimulationSnapshot } from '../simulation/SimulationSnapshot';
+import type { Team } from '../simulation/Team';
+
+/** The model already wears the home kit. */
+const KITS: Readonly<Record<Team, KitColours | undefined>> = {
+  home: undefined,
+  away: { primary: 0xf2c230, accent: 0x1d1d1d },
+};
+
+/** Everything the player sees, no matter whether the match runs here or on a server. */
+export class GameScreen {
+  private readonly camera: CameraRig;
+  private playerId: string | null = null;
+  private isFacingPlayerWay = false;
+
+  private constructor(
+    private readonly stage: Stage,
+    private readonly hud: Hud,
+    private readonly views: readonly SnapshotView[],
+    private readonly colliders: SquadView,
+  ) {
+    this.camera = new CameraRig(stage.camera);
+    this.camera.follow(ZERO, 0);
+  }
+
+  static async create(
+    container: HTMLElement,
+    config: GameConfig,
+    extraControls: readonly ControlHint[] = [],
+  ): Promise<GameScreen> {
+    const model = await loadModel('models/characters/footballer/footballer.glb');
+    const stage = new Stage(container);
+    const squad = new SquadView(({ id, team }) => new CharacterView(id, model, footballerSkeleton, KITS[team]));
+    const colliders = new SquadView(({ id }) => new ColliderView(id, footballerSkeleton));
+    colliders.visible = false;
+    const ball = new BallView(config.ball.radius);
+    stage.scene.add(new PitchView(config.pitch), squad, colliders, ball);
+    const hud = new Hud(container, extraControls);
+    return new GameScreen(stage, hud, [squad, colliders, ball, hud], colliders);
+  }
+
+  get canvas(): HTMLCanvasElement {
+    return this.stage.canvas;
+  }
+
+  /** Where the camera looks, which is also where the player aims. */
+  get aimYaw(): number {
+    return this.camera.yaw;
+  }
+
+  /** The player this screen belongs to. */
+  follow(playerId: string): void {
+    this.playerId = playerId;
+    this.hud.playerId = playerId;
+    this.isFacingPlayerWay = false;
+  }
+
+  toggleColliders(): void {
+    this.colliders.visible = !this.colliders.visible;
+  }
+
+  render(snapshot: SimulationSnapshot | null, look: LookDelta, frameTime: number): void {
+    this.camera.turn(look.yaw, look.pitch);
+    if (snapshot) {
+      this.views.forEach((view) => view.update(snapshot));
+      this.moveCamera(snapshot, frameTime);
+    }
+    this.stage.render();
+  }
+
+  private moveCamera({ characters }: SimulationSnapshot, frameTime: number): void {
+    const player = characters.find(({ id }) => id === this.playerId);
+    if (!player) return;
+    if (!this.isFacingPlayerWay) this.camera.lookAlong(player.heading);
+    this.isFacingPlayerWay = true;
+    this.camera.follow(player.parts[0]!.position, frameTime);
+  }
+}

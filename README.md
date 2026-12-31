@@ -1,0 +1,82 @@
+# Ragdoll Football
+
+Tarayıcıda çalışan, aktif ragdoll fizikli 3D futbol oyunu. Three.js + Jolt Physics + TypeScript + Vite.
+
+## Komutlar
+
+| Komut | İşi |
+|---|---|
+| `npm run dev` | Oyunu açar (http://localhost:5173) |
+| `npm run server` | Online maçın sunucusunu başlatır (`npm run dev` de açık olmalı) |
+| `npm test` | Fizik, ağ ve mimari testleri |
+| `npm run build` | Tip kontrolü + yayın sürümü (`dist/`) |
+| `npm run assets:character` | `.blend` karakterini oyunun yüklediği `.glb` dosyasına çevirir |
+
+## Online deneme
+
+1. İki ayrı terminalde `npm run server` ve `npm run dev` çalıştır.
+2. http://localhost:5173/?online adresini iki ayrı **pencerede** aç ve yan yana koy. Aynı pencerenin arkada
+   kalan sekmesini tarayıcı durdurur, oradaki oyuncu yerinde bekler.
+
+Maçın sonucuna yalnızca sunucu karar verir. Tarayıcı tuşları (`PlayerCommand`) gönderir, saniyede 30 kez maçın durumunu
+(`SimulationSnapshot`) alır ve yumuşatarak gösterir. Durum ikili biçimde gider (`SnapshotCodec`, 3v3'te yaklaşık
+440 bayt). `PlaybackClock` maçı bağlantının düzenine göre 0,05 - 0,25 saniye geriden gösterir. Sayılar
+`src/config/NetworkTuning.ts` ve `src/config/PlaybackTuning.ts` içinde.
+
+Kendi oyuncun sunucuyu beklemez: `src/prediction` senin tuşlarını küçük bir yerel sahada hemen uygular. Her tuş
+kaydı numaralıdır; sunucu hangisini işlediğini geri bildirir ve aradaki fark yumuşakça kapanır. Top ayağındayken
+tek başına düzeltilmez, yalnızca oyuncuyla birlikte kayar. Devrilmeye hep sunucu karar verir. Sayılar
+`src/config/PredictionTuning.ts` içinde.
+
+Geliştirme sırasında sağ üstteki **Ağ** paneli ping'i ve veri miktarını gösterir; ek ping, dalgalanma ve kayıp ile
+kötü bir bağlantıyı taklit eder. **Tuşa anında tepki** kutusu önden hesabı açıp kapatır. Panel yayın sürümünde yoktur.
+
+`src/config`, `src/network` veya `src/simulation` değişince sunucuyu yeniden başlat.
+
+## Arkadaşlarla oynama
+
+Maçı açan bilgisayara Node.js LTS ve `cloudflared` gerekir (`winget install --id Cloudflare.cloudflared -e`).
+`tools/host-match.bat` dosyasına çift tıklanınca oyun derlenir, maç açılır ve arkadaşlara gönderilecek link ekrana
+yazılır. Diğerleri yalnızca linki açar; modem ayarı gerekmez. Link her açılışta değişir ve bilen herkes girebilir.
+
+## Klasörler
+
+```
+assets-source/        Ham dosyalar (.blend, .fbx, .wav...). Oyuna gitmez.
+public/assets/        Oyunun yüklediği dosyalar (.glb, .ogg, .webp...).
+  models/             characters, stadium, props
+  animations/         characters
+  audio/              sfx, music, ambience
+  textures/  ui/
+src/
+  config/             Tüm oynanış sayıları (hız, güç, denge...)
+  shared/math/        Vektör ve dönüş hesapları
+  simulation/         Oyunun kendisi. Three.js ve tarayıcı bilmez; sunucuda da çalışır.
+    physics/          Fizik arayüzleri; jolt/ bunların tek uygulaması
+    ragdoll/          İskelet, eklem sınırları, kas güçleri
+    character/        Durumlar, denge, yürüyüş, zıplama, top sürme ve şut
+    ball/  pitch/
+  prediction/         Kendi oyuncunu ve topu tarayıcıda önden hesaplar, sunucuya göre düzeltir
+  network/            Tarayıcı ile sunucu arasındaki mesajlar ve bağlantı
+    codec/            Maç durumunu küçük ikili biçime çevirir
+    transport/        WebSocket hattı, yapay gecikme, veri ölçümü
+  server/             Maç sunucusu: oyuncu girişi, takımlar, tuşların işlenmesi, yayın
+  presentation/       Three.js görüntüsü, kamera, arayüz. Sadece snapshot okur.
+  input/              Klavye ve fare -> PlayerCommand
+  app/                Giriş noktası; tek oyunculu (startPractice) ve online (startOnline) mod
+tests/
+```
+
+Ham dosya ve oyuna giden kopyası aynı alt klasörde durur:
+`assets-source/models/characters/footballer/` -> `public/assets/models/characters/footballer/`.
+
+## Kod kuralları
+
+- **Tek sorumluluk:** Her sınıf tek iş yapar; bağımlılıklarını dışarıdan alır.
+- **Genişletme:** Yeni hareket = yeni `MotionLayer`. Yeni durum = yeni `CharacterState`. Yeni oyuncu
+  kaynağı (bot, ağ) = yeni `InputSource`. Mevcut sınıflar değişmez.
+- **Bağımlılık yönü:** `app -> presentation / input / network / prediction -> simulation -> config / shared` ve
+  `server -> network -> simulation`. Tarayıcı kodu sunucuyu, sunucu da görüntü kodunu bilmez.
+  `tests/architecture` bu yönü denetler.
+- **Güvenlik:** Oyunculardan gelen her mesaj `parseClientMessage` içinde denetlenir; simülasyona ham veri girmez.
+- **Sabit adım:** Simülasyon 60 tick çalışır, girdisi `PlayerCommand`, çıktısı `SimulationSnapshot`.

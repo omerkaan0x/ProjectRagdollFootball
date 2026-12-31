@@ -1,0 +1,52 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+import { expect, test } from 'vitest';
+
+const SOURCE = resolve('src');
+
+const sourceFiles = (folder: string): string[] =>
+  readdirSync(join(SOURCE, folder), { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.ts'))
+    .map((file) => join(SOURCE, folder, file));
+
+const importsOf = (file: string): string[] =>
+  [...readFileSync(file, 'utf8').matchAll(/from '([^']+)'/g)].map(([, target]) =>
+    target!.startsWith('.') ? relative(SOURCE, resolve(file, '..', target!)).replaceAll('\\', '/') : target!,
+  );
+
+const violations = (folder: string, isForbidden: (target: string) => boolean): string[] =>
+  sourceFiles(folder).flatMap((file) =>
+    importsOf(file)
+      .filter(isForbidden)
+      .map((target) => `${relative(SOURCE, file)} -> ${target}`),
+  );
+
+test('the simulation can run on a server: no rendering, input or app code', () => {
+  expect(violations('simulation', (target) => /^(three|lil-gui|presentation|input|app|network|prediction|server|ws)/.test(target))).toEqual([]);
+});
+
+test('the prediction only builds on the simulation', () => {
+  const isForeign = (target: string) => !/^(simulation|shared|config|prediction)\//.test(target);
+  expect(violations('prediction', isForeign)).toEqual([]);
+});
+
+test('only the Jolt adapter knows the physics engine', () => {
+  const offenders = violations('simulation', (target) => target === 'jolt-physics');
+  expect(offenders.filter((line) => !line.replaceAll('\\', '/').startsWith('simulation/physics/jolt/'))).toEqual([]);
+});
+
+test('the server needs nothing that only exists in a browser', () => {
+  const isBrowserOnly = (target: string) => /^(three|lil-gui|presentation|prediction|input|app)/.test(target);
+  expect([...violations('server', isBrowserOnly), ...violations('network', isBrowserOnly)]).toEqual([]);
+});
+
+test('the browser gets no server code', () => {
+  const isServerOnly = (target: string) => /^(server|ws|node:)/.test(target);
+  const browserFolders = ['app', 'presentation', 'input', 'network'];
+  expect(browserFolders.flatMap((folder) => violations(folder, isServerOnly))).toEqual([]);
+});
+
+test('shared code and config depend on nothing above them', () => {
+  const isAbove = (target: string) => /^(simulation|prediction|presentation|input|app|network|server)\//.test(target);
+  expect([...violations('shared', isAbove), ...violations('config', isAbove)]).toEqual([]);
+});

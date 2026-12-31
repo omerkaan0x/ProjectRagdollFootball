@@ -1,0 +1,94 @@
+import { ZERO, type Vec3 } from '../shared/math';
+import type { Football } from './ball/Football';
+import type { CharacterSpawn } from './character/createFootballCharacter';
+import type { FootballCharacter } from './character/FootballCharacter';
+import type { PhysicsWorld } from './physics/PhysicsWorld';
+import type { GoalDetector } from './pitch/GoalDetector';
+import { IDLE_COMMAND, type PlayerCommand } from './PlayerCommand';
+import type { SimulationSnapshot } from './SimulationSnapshot';
+import type { Team } from './Team';
+
+const CELEBRATION_TIME = 2.5;
+
+export type CommandMap = ReadonlyMap<string, PlayerCommand>;
+
+/** Advances the match by fixed ticks. Runs the same in a browser, a test or a server. */
+export class MatchSimulation {
+  private tick = 0;
+  private readonly score: Record<Team, number> = { home: 0, away: 0 };
+  private celebrating: Team | null = null;
+  private celebrationLeft = 0;
+  private readonly squad: FootballCharacter[] = [];
+
+  constructor(
+    private readonly world: PhysicsWorld,
+    readonly ball: Football,
+    private readonly createCharacter: (spawn: CharacterSpawn) => FootballCharacter,
+    private readonly goals: GoalDetector,
+    readonly dt: number,
+  ) {}
+
+  get characters(): readonly FootballCharacter[] {
+    return this.squad;
+  }
+
+  addCharacter(spawn: CharacterSpawn): void {
+    if (this.squad.some(({ id }) => id === spawn.id)) throw new Error(`Player "${spawn.id}" is already in the match`);
+    this.squad.push(this.createCharacter(spawn));
+  }
+
+  removeCharacter(id: string): void {
+    const index = this.squad.findIndex((character) => character.id === id);
+    if (index < 0) return;
+    const [character] = this.squad.splice(index, 1);
+    character!.leave(this.ball.body);
+  }
+
+  step(commands: CommandMap): void {
+    for (const character of this.squad) {
+      character.update(commands.get(character.id) ?? IDLE_COMMAND, this.ball.body, this.dt);
+    }
+    this.ball.applyEnvironment(this.dt);
+    this.world.step(this.dt);
+    this.updateScore();
+    this.tick++;
+  }
+
+  resetBall(position: Vec3 = ZERO): void {
+    this.celebrating = null;
+    this.ball.placeAt(position);
+  }
+
+  /** Starts again at 0 – 0. The players stay. */
+  restart(): void {
+    this.score.home = this.score.away = 0;
+    this.resetBall();
+  }
+
+  snapshot(): SimulationSnapshot {
+    return {
+      tick: this.tick,
+      characters: this.squad.map((character) => character.snapshot()),
+      ball: this.ball.snapshot(),
+      score: { ...this.score },
+      celebrating: this.celebrating,
+    };
+  }
+
+  dispose(): void {
+    this.world.dispose();
+  }
+
+  private updateScore(): void {
+    if (this.celebrating) {
+      this.celebrationLeft -= this.dt;
+      if (this.celebrationLeft <= 0) this.resetBall();
+      return;
+    }
+    const scorer = this.goals.detect(this.ball.body.position());
+    if (!scorer) return;
+    this.score[scorer]++;
+    this.celebrating = scorer;
+    this.celebrationLeft = CELEBRATION_TIME;
+  }
+}

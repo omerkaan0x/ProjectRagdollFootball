@@ -1,0 +1,35 @@
+import type { LocomotionTuning } from '../../../config/LocomotionTuning';
+import { clamp, lerp } from '../../../shared/math';
+import type { Side } from '../../ragdoll/SkeletonDefinition';
+
+/** Advances the stride. It only depends on speed, so server and clients stay in step. */
+export class GaitClock {
+  private currentPhase = 0;
+
+  constructor(private readonly tuning: LocomotionTuning) {}
+
+  get phase(): number {
+    return this.currentPhase;
+  }
+
+  /** Seconds until a swinging foot lands. 0 while the foot is on the ground. */
+  swingTimeLeft(side: Side, speed: number): number {
+    const phase = phaseOf(side, this.currentPhase);
+    return phase < stanceShare(this.tuning, speed) ? 0 : (1 - phase) / cadence(this.tuning, speed);
+  }
+
+  advance(speed: number, dt: number): void {
+    this.currentPhase = (this.currentPhase + cadence(this.tuning, speed) * dt) % 1;
+  }
+}
+
+/** The feet are half a stride apart. */
+export const phaseOf = (side: Side, gaitPhase: number): number => (side === 'left' ? gaitPhase : (gaitPhase + 0.5) % 1);
+
+/** Share of a stride during which a foot is on the ground. */
+export const stanceShare = (tuning: LocomotionTuning, speed: number): number =>
+  lerp(tuning.walkDuty, tuning.sprintDuty, clamp(speed / tuning.sprintSpeed, 0, 1));
+
+/** Full strides per second. */
+export const cadence = (tuning: LocomotionTuning, speed: number): number =>
+  tuning.baseCadence + tuning.cadencePerSpeed * speed;

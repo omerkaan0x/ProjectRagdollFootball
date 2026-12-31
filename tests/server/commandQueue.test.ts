@@ -1,0 +1,74 @@
+import { expect, test } from 'vitest';
+import { vec3 } from '../../src/shared/math';
+import { CommandQueue } from '../../src/server/CommandQueue';
+import { IDLE_COMMAND, type PlayerCommand } from '../../src/simulation/PlayerCommand';
+
+const command = (changes: Partial<PlayerCommand> = {}): PlayerCommand => ({ ...IDLE_COMMAND, ...changes });
+
+/** A queue whose commands can be told apart by their aim. */
+const createQueue = (maxTicksWithoutInput = 10) => {
+  const queue = new CommandQueue(maxTicksWithoutInput);
+  let sequence = 0;
+  const push = (count: number, changes: Partial<PlayerCommand> = {}): void => {
+    for (let i = 0; i < count; i++) queue.push(++sequence, command({ aimYaw: sequence, ...changes }));
+  };
+  const take = (count: number): number[] => Array.from({ length: count }, () => queue.next().aimYaw);
+  return { queue, push, take };
+};
+
+test('commands that arrive together are carried out one after the other', () => {
+  const { queue, push, take } = createQueue();
+  push(3);
+  expect(take(2)).toEqual([1, 2]);
+  expect(queue.acknowledged).toBe(2);
+  expect(take(1)).toEqual([3]);
+  expect(queue.acknowledged).toBe(3);
+});
+
+test('without a new command the player keeps going but does not jump again', () => {
+  const { queue, push } = createQueue();
+  push(1, { move: vec3(0, 0, 1), jump: true, shoot: true });
+  expect(queue.next().jump).toBe(true);
+  expect(queue.next()).toMatchObject({ jump: false, shoot: true, move: vec3(0, 0, 1) });
+  expect(queue.acknowledged).toBe(1);
+});
+
+test('a player whose input stops coming stands still', () => {
+  const { queue, push } = createQueue(3);
+  push(1, { move: vec3(0, 0, 1), aimYaw: 2 });
+  for (let i = 0; i < 4; i++) expect(queue.next().move.z).toBe(1);
+  expect(queue.next()).toEqual(command({ aimYaw: 2 }));
+  push(1, { move: vec3(1, 0, 0) });
+  expect(queue.next().move.x).toBe(1);
+});
+
+test('late commands are skipped without losing a short press, and one stays as a reserve', () => {
+  const { queue, push } = createQueue();
+  push(1);
+  for (let i = 0; i < 5; i++) queue.next();
+  push(1, { jump: true });
+  push(4);
+  expect(queue.next()).toMatchObject({ jump: true, aimYaw: 5 });
+  expect(queue.next()).toMatchObject({ jump: false, aimYaw: 6 });
+});
+
+test('a queue that is longer than necessary becomes shorter again', () => {
+  const { queue, push } = createQueue();
+  push(8);
+  let sent = 8;
+  for (let tick = 0; tick < 600; tick++) {
+    push(1);
+    sent++;
+    queue.next();
+  }
+  expect(sent - queue.acknowledged).toBeLessThanOrEqual(2);
+});
+
+test('a client that sends far too much cannot fill the memory or run faster', () => {
+  const { queue, push } = createQueue();
+  push(5000);
+  const before = queue.acknowledged;
+  queue.next();
+  expect(before).toBe(4960);
+  expect(queue.acknowledged - before).toBe(1);
+});

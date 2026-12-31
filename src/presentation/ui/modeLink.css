@@ -1,0 +1,16 @@
+.mode-link {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgb(16 32 54 / 0.72);
+  color: #fff;
+  font: 600 14px/1.4 system-ui, sans-serif;
+  text-decoration: none;
+}
+
+.mode-link:hover,
+.mode-link:focus-visible {
+  background: rgb(16 32 54 / 0.92);
+}

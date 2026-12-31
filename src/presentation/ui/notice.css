@@ -1,0 +1,18 @@
+.notice {
+  position: fixed;
+  top: 84px;
+  left: 50%;
+  translate: -50% 0;
+  max-width: min(520px, 86vw);
+  padding: 8px 16px;
+  border-radius: 10px;
+  background: rgb(16 32 54 / 0.82);
+  color: #fff;
+  font: 600 15px/1.4 system-ui, sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+
+.notice:empty {
+  display: none;
+}

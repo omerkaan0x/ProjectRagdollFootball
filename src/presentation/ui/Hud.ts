@@ -1,0 +1,69 @@
+import type { CharacterStateName } from '../../simulation/character/states/CharacterState';
+import type { SimulationSnapshot } from '../../simulation/SimulationSnapshot';
+import type { SnapshotView } from '../SnapshotView';
+import './hud.css';
+
+const STATE_LABELS: Record<CharacterStateName, string> = {
+  balanced: 'Ayakta',
+  jumping: 'Havada',
+  fallen: 'Yerde',
+  gettingUp: 'Kalkıyor',
+};
+
+export type ControlHint = readonly [key: string, action: string];
+
+const CONTROLS: readonly ControlHint[] = [
+  ['WASD', 'Hareket'],
+  ['Shift', 'Koş'],
+  ['Boşluk', 'Zıpla'],
+  ['Sol tık', 'Basılı tut, bırak: şut'],
+  ['A / D + şut', 'Falso'],
+  ['F', 'Kendini at'],
+  ['Fare / Q E', 'Kamera'],
+];
+
+/** Score, shot power and balance of the local player. */
+export class Hud implements SnapshotView {
+  playerId: string | null = null;
+  private readonly score: HTMLElement;
+  private readonly banner: HTMLElement;
+  private readonly power: HTMLElement;
+  private readonly balance: HTMLElement;
+  private readonly state: HTMLElement;
+
+  constructor(container: HTMLElement, extraControls: readonly ControlHint[]) {
+    const root = document.createElement('div');
+    root.className = 'hud';
+    root.innerHTML = `
+      <div class="hud-score" data-part="score"></div>
+      <div class="hud-banner" data-part="banner">GOL!</div>
+      <div class="hud-power"><div data-part="power"></div></div>
+      <div class="hud-status">
+        <span data-part="state"></span>
+        <div class="hud-balance" title="Denge"><div data-part="balance"></div></div>
+      </div>
+      <dl class="hud-controls">${[...CONTROLS, ...extraControls].map(([key, action]) => `<dt>${key}</dt><dd>${action}</dd>`).join('')}</dl>`;
+    container.append(root);
+    const find = (name: string): HTMLElement => root.querySelector<HTMLElement>(`[data-part="${name}"]`)!;
+    this.score = find('score');
+    this.banner = find('banner');
+    this.power = find('power');
+    this.balance = find('balance');
+    this.state = find('state');
+  }
+
+  update({ characters, score, celebrating }: SimulationSnapshot): void {
+    const player = characters.find(({ id }) => id === this.playerId);
+    if (!player) return;
+    setText(this.score, `${score.home} – ${score.away}`);
+    setText(this.state, STATE_LABELS[player.state]);
+    this.banner.classList.toggle('is-visible', celebrating !== null);
+    this.power.parentElement!.classList.toggle('is-visible', player.shotPower > 0);
+    this.power.style.transform = `scaleX(${player.shotPower})`;
+    this.balance.style.transform = `scaleX(${player.state === 'fallen' ? 0 : player.balance})`;
+  }
+}
+
+const setText = (element: HTMLElement, text: string): void => {
+  if (element.textContent !== text) element.textContent = text;
+};

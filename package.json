@@ -1,0 +1,30 @@
+{
+  "name": "project-ragdoll-football",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "server": "npm run build:server && node dist-server/main.js",
+    "build": "tsc --noEmit && vite build",
+    "build:server": "vite build --ssr src/server/main.ts --outDir dist-server",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "assets:character": "node tools/export-character.mjs"
+  },
+  "dependencies": {
+    "jolt-physics": "^1.1.2",
+    "lil-gui": "^0.21.0",
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "@types/ws": "^8.18.2",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

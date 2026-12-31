@@ -1,0 +1,121 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #9fd0ee;
+}
+
+canvas {
+  display: block;
+}
+
+.hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  font: 600 14px/1.4 system-ui, sans-serif;
+  color: #fff;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.55);
+}
+
+.hud-score {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  translate: -50% 0;
+  padding: 4px 20px;
+  border-radius: 10px;
+  background: rgb(16 32 54 / 0.72);
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-banner {
+  position: absolute;
+  top: 24%;
+  width: 100%;
+  text-align: center;
+  font-size: clamp(48px, 12vw, 120px);
+  font-weight: 900;
+  opacity: 0;
+  scale: 0.6;
+  transition: 0.25s ease-out;
+}
+
+.hud-banner.is-visible {
+  opacity: 1;
+  scale: 1;
+}
+
+.hud-power,
+.hud-balance {
+  overflow: hidden;
+  border-radius: 6px;
+  background: rgb(16 32 54 / 0.72);
+}
+
+.hud-power {
+  position: absolute;
+  bottom: 72px;
+  left: 50%;
+  translate: -50% 0;
+  width: min(280px, 60vw);
+  height: 14px;
+  opacity: 0;
+}
+
+.hud-power.is-visible {
+  opacity: 1;
+}
+
+.hud-power > div,
+.hud-balance > div {
+  height: 100%;
+  transform-origin: left;
+}
+
+.hud-power > div {
+  background: linear-gradient(90deg, #ffe14d, #ff5a36);
+}
+
+.hud-status {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hud-balance {
+  width: 120px;
+  height: 8px;
+}
+
+.hud-balance > div {
+  background: #7be07b;
+}
+
+.hud-controls {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px 12px;
+  font-size: 12px;
+}
+
+.hud-controls dd {
+  margin: 0;
+  font-weight: 400;
+}
+
+@media (max-width: 760px) {
+  .hud-controls {
+    display: none;
+  }
+}

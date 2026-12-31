@@ -1,0 +1,8 @@
+node_modules
+dist
+dist-server
+*.blend1
+release
+# Raw models hold folder paths of the computer they were made on
+assets-source/**/*.blend
+assets-source/**/*.fbx

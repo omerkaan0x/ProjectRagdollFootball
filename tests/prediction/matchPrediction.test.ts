@@ -1,0 +1,162 @@
+import { expect, onTestFinished, test, vi } from 'vitest';
+import { PredictedWorld } from '../../src/prediction/PredictedWorld';
+import { ZERO, distance, horizontal, length, vec3, type Vec3 } from '../../src/shared/math';
+import type { PlayerCommand } from '../../src/simulation/PlayerCommand';
+import type { CharacterSnapshot } from '../../src/simulation/SimulationSnapshot';
+import { OnlineSession, type OnlineClient, type SessionOptions } from '../support/OnlineSession';
+
+const FAR_AWAY = { ping: 150, jitter: 30 };
+const FORWARD = vec3(0, 0, 1);
+const LEFT = vec3(1, 0, 0);
+
+const open = async (options: SessionOptions = {}): Promise<OnlineSession> => {
+  const session = await OnlineSession.create({ conditions: FAR_AWAY, ...options });
+  onTestFinished(() => session.dispose());
+  session.run(2);
+  return session;
+};
+
+const placeOf = ({ parts }: CharacterSnapshot): Vec3 => horizontal(parts[0]!.position);
+const ballOf = (client: OnlineClient): Vec3 => client.screen!.ball.position;
+
+/** Seconds until something is visible, at most two. */
+const timeUntil = (session: OnlineSession, command: Partial<PlayerCommand>, check: () => boolean): number => {
+  let frames = 0;
+  let seenAt = Infinity;
+  session.run(2, [command], () => {
+    frames++;
+    if (seenAt === Infinity && check()) seenAt = frames / 60;
+  });
+  return seenAt;
+};
+
+const reactionTime = async (options: SessionOptions): Promise<number> => {
+  const session = await open(options);
+  const [client] = session.clients as [OnlineClient];
+  const start = placeOf(client.player);
+  return timeUntil(session, { move: LEFT }, () => distance(placeOf(client.player), start) > 0.05);
+};
+
+test('the own player reacts as fast over a slow connection as over a fast one', async () => {
+  const [near, far, without] = [
+    await reactionTime({ conditions: {} }),
+    await reactionTime({}),
+    await reactionTime({ tuning: { enabled: false } }),
+  ];
+  expect(far).toBeLessThan(0.13);
+  expect(far - near).toBeLessThan(0.02);
+  expect(without).toBeGreaterThan(far + 0.15);
+});
+
+test('a jump is visible at once', async () => {
+  const session = await open();
+  const [client] = session.clients as [OnlineClient];
+  let frames = 0;
+  let jumpedAt = Infinity;
+  const look = () => {
+    frames++;
+    if (client.player.state === 'jumping') jumpedAt = Math.min(jumpedAt, frames);
+  };
+  session.run(1 / 60, [{ jump: true }], look);
+  session.run(1.5, [], look);
+  expect(jumpedAt).toBeLessThan(5);
+  expect(client.player.state).toBe('balanced');
+});
+
+test('after a run without the ball the player stands where the server says', async () => {
+  const session = await open();
+  const [client] = session.clients as [OnlineClient];
+  for (const move of [LEFT, vec3(0.7, 0, -0.7), vec3(-1, 0, 0)]) session.run(1, [{ move, sprint: true }]);
+  session.run(1.5);
+  expect(client.prediction.error).toBeLessThan(0.1);
+  expect(distance(placeOf(client.player), placeOf(session.onServer(client)))).toBeLessThan(0.1);
+});
+
+test('while the player has the ball, only the feet move it', async () => {
+  const session = await open();
+  const [client] = session.clients as [OnlineClient];
+  session.run(1.5, [{ move: FORWARD }]);
+  const placeBall = vi.spyOn(PredictedWorld.prototype, 'placeBall');
+  onTestFinished(() => placeBall.mockRestore());
+  let previous = ballOf(client);
+  let longestStep = 0;
+  let furthest = 0;
+  for (const move of [FORWARD, vec3(0.8, 0, 0.6), vec3(0, 0, -1)]) {
+    session.run(1.2, [{ move }], () => {
+      longestStep = Math.max(longestStep, distance(ballOf(client), previous));
+      furthest = Math.max(furthest, distance(horizontal(ballOf(client)), placeOf(client.player)));
+      previous = ballOf(client);
+    });
+  }
+  expect(placeBall).not.toHaveBeenCalled();
+  expect(longestStep).toBeLessThan(0.2);
+  expect(furthest).toBeLessThan(1.8);
+});
+
+test('a shot leaves the foot at once and ends in the same goal', async () => {
+  const session = await open();
+  const [client] = session.clients as [OnlineClient];
+  session.run(1.3, [{ move: FORWARD }]);
+  session.run(0.6, [{ move: FORWARD, shoot: true }]);
+  let previous = ballOf(client);
+  const leftAt = timeUntil(session, { move: FORWARD }, () => {
+    const step = distance(ballOf(client), previous);
+    previous = ballOf(client);
+    return step > 0.2;
+  });
+  expect(leftAt).toBeLessThan(0.35);
+  session.run(3);
+  expect(client.screen!.score.home).toBe(1);
+  expect(distance(ballOf(client), session.match.ball.body.position())).toBeLessThan(0.1);
+});
+
+test('the server decides who falls; afterwards the player reacts at once again', async () => {
+  const session = await open();
+  const [client] = session.clients as [OnlineClient];
+  const player = session.match.characters.find(({ id }) => id === client.id)!;
+  player.ragdoll.part('chest').addImpulse(vec3(220, 0, 0));
+  let sawFall = false;
+  session.run(1, [], () => (sawFall ||= client.player.state === 'fallen'));
+  expect(sawFall).toBe(true);
+  expect(client.prediction.error).toBe(0);
+  session.run(5);
+  expect(client.player.state).toBe('balanced');
+  const start = placeOf(client.player);
+  const reaction = timeUntil(session, { move: LEFT }, () => distance(placeOf(client.player), start) > 0.05);
+  expect(reaction).toBeLessThan(0.14);
+});
+
+test('after a goal the ball is back at the centre for everybody', async () => {
+  const session = await open();
+  const [client] = session.clients as [OnlineClient];
+  session.match.ball.placeAt(vec3(0, 0.3, 18));
+  session.match.ball.body.setVelocity(vec3(0, 0, 15), ZERO);
+  session.run(6);
+  expect(client.screen!.score.home).toBe(1);
+  expect(distance(ballOf(client), session.match.ball.body.position())).toBeLessThan(0.1);
+  expect(length(horizontal(ballOf(client)))).toBeLessThan(1);
+});
+
+test('nobody can run through another player', async () => {
+  const session = await open({ players: 2 });
+  const [first, second] = session.clients as [OnlineClient, OnlineClient];
+  let closest = Infinity;
+  for (let i = 0; i < 180; i++) {
+    const { x, z } = placeOf(first.player);
+    const other = placeOf(first.screen!.characters.find(({ id }) => id === second.id)!);
+    const gap = Math.hypot(other.x - x, other.z - z);
+    closest = Math.min(closest, gap);
+    session.run(1 / 60, [{ move: vec3((other.x - x) / gap, 0, (other.z - z) / gap) }]);
+  }
+  expect(closest).toBeLessThan(1);
+  expect(closest).toBeGreaterThan(0.2);
+});
+
+test('with the prediction switched off, everything comes from the server', async () => {
+  const session = await open({ tuning: { enabled: false } });
+  const [client] = session.clients as [OnlineClient];
+  session.run(2, [{ move: FORWARD }]);
+  session.run(1.5);
+  expect(distance(placeOf(client.player), placeOf(session.onServer(client)))).toBeLessThan(0.02);
+  expect(distance(ballOf(client), session.match.ball.body.position())).toBeLessThan(0.02);
+});
