@@ -20,7 +20,6 @@ import type { CharacterSnapshot, SimulationSnapshot } from '../../src/simulation
 import { TEAMS } from '../../src/simulation/Team';
 
 const TICK = 1 / 60;
-const TICKS_PER_SNAPSHOT = 2;
 
 export interface SessionOptions {
   readonly players?: number;
@@ -82,7 +81,6 @@ export class OnlineClient {
 /** A real match on a server and real clients with an imitated connection, faster than real time and repeatable. */
 export class OnlineSession {
   private now = 0;
-  private ticks = 0;
 
   private constructor(
     readonly match: MatchSimulation,
@@ -100,7 +98,7 @@ export class OnlineSession {
     for (let i = 0; i < players; i++) {
       const config = createGameConfig();
       const prediction = await createMatchPrediction(config, { ...createPredictionTuning(), ...tuning });
-      const clock = new PlaybackClock(createPlaybackTuning(), TICKS_PER_SNAPSHOT * TICK);
+      const clock = new PlaybackClock(createPlaybackTuning());
       const view = new OnlineView(new SnapshotBuffer(TICK, clock), prediction);
       const client = new OnlineClient(
         new Wire(new LagModel(network, random)),
@@ -127,7 +125,7 @@ export class OnlineSession {
         for (const [sequence, command] of client.up.arrived(this.now)) this.live.receive(client.id, sequence, command);
       }
       this.live.step();
-      if (++this.ticks % TICKS_PER_SNAPSHOT === 0) this.sendUpdates();
+      this.sendUpdates();
       onFrame?.();
     }
   }

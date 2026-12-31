@@ -64,6 +64,16 @@ test('a queue that is longer than necessary becomes shorter again', () => {
   expect(sent - queue.acknowledged).toBeLessThanOrEqual(2);
 });
 
+test('after an interruption the backlog is gone within two seconds', () => {
+  const { queue, push } = createQueue();
+  push(20);
+  for (let tick = 0; tick < 120; tick++) {
+    push(1);
+    queue.next();
+  }
+  expect(140 - queue.acknowledged).toBeLessThanOrEqual(3);
+});
+
 test('a client that sends far too much cannot fill the memory or run faster', () => {
   const { queue, push } = createQueue();
   push(5000);

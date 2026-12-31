@@ -11,6 +11,8 @@ export type ClientMessage =
    * the others can see it.
    */
   | { readonly type: 'ping'; readonly sentAt: number; readonly roundTrip: number | null }
+  /** The snapshot of this tick has arrived. */
+  | { readonly type: 'seen'; readonly tick: number }
   /** Introduces the player. Before that the others do not know about them. */
   | { readonly type: 'name'; readonly name: string }
   | { readonly type: 'team'; readonly team: Team }

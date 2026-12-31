@@ -55,7 +55,7 @@ class Client {
   /** Gets ready by itself, also after a reconnection. */
   constructor(url: string, team: Team, conditions = createNetworkConditions()) {
     const open = this.traffic.attachTo(withLag(openWebSocket, conditions));
-    this.connection = new MatchConnection(url, open, new SnapshotCodec(footballerSkeleton), 0.1, {
+    this.connection = new MatchConnection(url, open, new SnapshotCodec(footballerSkeleton), { ...createNetworkTuning(), retryDelay: 0.1 }, {
       onJoin: (id) => {
         this.joins.push(id);
         this.connection.introduce(team);
@@ -194,5 +194,5 @@ test('one second of a match needs only a few kilobytes', async () => {
   const { received } = first.traffic.take();
   const seconds = (first.latest!.tick - tick) / 60;
   expect(received / seconds).toBeGreaterThan(1);
-  expect(received / seconds).toBeLessThan(6);
+  expect(received / seconds).toBeLessThan(15);
 });

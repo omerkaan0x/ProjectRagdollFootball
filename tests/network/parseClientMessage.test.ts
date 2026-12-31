@@ -39,6 +39,7 @@ test.each([
   ['another type', '{"type":"goal"}'],
   ['no command', '{"type":"command","sequence":1}'],
   ['a ping without a time', '{"type":"ping","sentAt":"now"}'],
+  ['a confirmation of half a tick', '{"type":"seen","tick":1.5}'],
   ['no name', '{"type":"name"}'],
   ['an empty name', '{"type":"name","name":"  "}'],
   ['a name that is no text', '{"type":"name","name":{"length":3}}'],
@@ -57,6 +58,7 @@ test('choices in the menu arrive the way they were made', () => {
     { type: 'ready', isReady: false },
     { type: 'ping', sentAt: 12.5, roundTrip: 0.04 },
     { type: 'ping', sentAt: 12.5, roundTrip: null },
+    { type: 'seen', tick: 123456 },
   ] as const;
   for (const message of messages) expect(parseClientMessage(encode(message))).toEqual(message);
 });

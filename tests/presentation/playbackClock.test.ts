@@ -4,18 +4,17 @@ import { LagModel } from '../../src/network/transport/LagModel';
 import type { NetworkConditions } from '../../src/network/transport/NetworkConditions';
 import { PlaybackClock } from '../../src/presentation/playback/PlaybackClock';
 
-const INTERVAL = 1 / 30;
 const FRAME = 1 / 60;
 
 const createRandom = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-/** Watches a minute of a match over an imitated connection. */
-const watch = (conditions: NetworkConditions) => {
+/** Watches a minute of a match over an imitated connection. `interval`: seconds between two snapshots. */
+const watch = (conditions: NetworkConditions, interval = FRAME) => {
   const lag = new LagModel(conditions, createRandom(4711));
-  const clock = new PlaybackClock(createPlaybackTuning(), INTERVAL);
-  const arrivals = Array.from({ length: 1800 }, (_, index) => ({
-    serverTime: index * INTERVAL,
-    at: lag.arrivalOf(index * INTERVAL),
+  const clock = new PlaybackClock(createPlaybackTuning());
+  const arrivals = Array.from({ length: Math.round(60 / interval) }, (_, index) => ({
+    serverTime: index * interval,
+    at: lag.arrivalOf(index * interval),
   }));
   const speeds: number[] = [];
   let newest: number | null = null;
@@ -46,7 +45,13 @@ const watch = (conditions: NetworkConditions) => {
 test('a good connection is shown nearly live and without any stutter', () => {
   const { slowest, delay } = watch({ ping: 40, jitter: 5, loss: 0 });
   expect(slowest).toBeGreaterThan(0.85);
-  expect(delay).toBeLessThan(0.07);
+  expect(delay).toBeLessThan(0.05);
+});
+
+test.each([2, 4])('snapshots on every %ith tick are shown later, but just as smoothly', (ticks) => {
+  const { slowest, delay } = watch({ ping: 40, jitter: 5, loss: 0 }, ticks * FRAME);
+  expect(slowest).toBeGreaterThan(0.85);
+  expect(delay).toBeLessThan((ticks + 2) * FRAME);
 });
 
 test('an uneven connection is shown later instead of stuttering', () => {
@@ -63,10 +68,10 @@ test('on a connection with losses the match never jumps or runs backwards', () =
 });
 
 test('a long interruption is skipped instead of being played faster', () => {
-  const clock = new PlaybackClock(createPlaybackTuning(), INTERVAL);
-  for (let i = 0; i < 30; i++) {
-    clock.record(i * INTERVAL, i * INTERVAL);
-    clock.advance(i * INTERVAL, i * INTERVAL);
+  const clock = new PlaybackClock(createPlaybackTuning());
+  for (let i = 0; i < 60; i++) {
+    clock.record(i * FRAME, i * FRAME);
+    clock.advance(i * FRAME, i * FRAME);
   }
   clock.record(10, 10);
   expect(clock.advance(10, 10)).toBeGreaterThan(9.7);

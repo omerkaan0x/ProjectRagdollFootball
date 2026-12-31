@@ -1,3 +1,4 @@
+import type { NetworkTuning } from '../config/NetworkTuning';
 import type { RoomState } from '../room/RoomState';
 import type { PlayerCommand } from '../simulation/PlayerCommand';
 import type { SimulationSnapshot } from '../simulation/SimulationSnapshot';
@@ -26,22 +27,24 @@ export class MatchConnection {
   private transport: Transport | null = null;
   private retry: ReturnType<typeof setTimeout> | undefined;
   private lastRoundTrip: number | null = null;
+  private lastConfirmed = -Infinity;
 
   constructor(
     private readonly url: string,
     private readonly openTransport: OpenTransport,
     private readonly codec: SnapshotCodec,
-    private readonly retryDelay: number,
+    private readonly tuning: Pick<NetworkTuning, 'retryDelay' | 'ticksPerConfirmation'>,
     private readonly events: MatchEvents,
   ) {}
 
   open(): void {
     this.lastRoundTrip = null;
+    this.lastConfirmed = -Infinity;
     this.transport = this.openTransport(this.url, {
       onMessage: (data) => this.receive(data),
       onClose: (code) => {
         this.events.onDisconnect(code === ROOM_FULL ? 'full' : 'unreachable');
-        this.retry = setTimeout(() => this.open(), this.retryDelay * 1000);
+        this.retry = setTimeout(() => this.open(), this.tuning.retryDelay * 1000);
       },
     });
   }
@@ -82,8 +85,16 @@ export class MatchConnection {
       this.handle(decodeServerMessage(data));
       return;
     }
-    const { snapshot, acknowledged } = decodeUpdate(new Uint8Array(data));
-    this.events.onSnapshot(this.codec.decode(snapshot), acknowledged);
+    const update = decodeUpdate(new Uint8Array(data));
+    const snapshot = this.codec.decode(update.snapshot);
+    this.confirm(snapshot.tick);
+    this.events.onSnapshot(snapshot, update.acknowledged);
+  }
+
+  private confirm(tick: number): void {
+    if (tick - this.lastConfirmed < this.tuning.ticksPerConfirmation) return;
+    this.lastConfirmed = tick;
+    this.post({ type: 'seen', tick });
   }
 
   private handle(message: ServerMessage): void {

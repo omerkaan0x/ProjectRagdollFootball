@@ -7,8 +7,8 @@ interface NumberedCommand {
 
 /** More than half a second of input. Only a client that sends too fast gets this far. */
 const MAX_WAITING = 40;
-/** Ticks after which a needlessly long queue is shortened by one command. */
-const REVIEW_TICKS = 60;
+/** Ticks after which a needlessly long queue is shortened. */
+const REVIEW_TICKS = 30;
 /** Commands that may always be waiting, as a reserve against the next late message. */
 const RESERVE = 1;
 
@@ -61,13 +61,16 @@ export class CommandQueue {
     return skipped;
   }
 
-  /** A queue that was never short of commands for a while only adds delay. */
+  /**
+   * A queue that was never short of commands for a while only adds delay. Half of the surplus goes each time:
+   * that is quick after a long interruption and still no jump for the player.
+   */
   private skipSurplus(): number {
     if (--this.ticksUntilReview > 0) return 0;
-    const isTooLong = this.fewestWaiting > RESERVE && this.waiting.length > RESERVE + 1;
+    const surplus = Math.min(this.fewestWaiting, this.waiting.length - 1) - RESERVE;
     this.ticksUntilReview = REVIEW_TICKS;
     this.fewestWaiting = Infinity;
-    return isTooLong ? 1 : 0;
+    return Math.max(0, Math.ceil(surplus / 2));
   }
 
   /** Merges the oldest commands into one, so that no short press gets lost. */

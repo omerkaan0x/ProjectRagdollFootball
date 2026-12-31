@@ -25,7 +25,7 @@ const giveUp = (reason) => {
 };
 
 const startServer = () =>
-  start(process.execPath, ['dist-server/main.js'], 'inherit').on('exit', () =>
+  start(process.execPath, ['--disable-warning=ExperimentalWarning', 'dist-server/main.js'], 'inherit').on('exit', () =>
     giveUp('Maç sunucusu kapandı. Bu bilgisayarda başka bir maç açık olabilir.'),
   );
 

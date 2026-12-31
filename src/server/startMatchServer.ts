@@ -8,9 +8,11 @@ import { createMatch } from '../simulation/createMatch';
 import { footballerSkeleton } from '../simulation/ragdoll/footballerSkeleton';
 import { acceptPlayers } from './acceptPlayers';
 import { dropSilentClients } from './dropSilentClients';
+import { ExactAlarm } from './ExactAlarm';
 import { FixedTimer } from './FixedTimer';
 import { LiveMatch } from './LiveMatch';
 import { MatchRoom } from './MatchRoom';
+import { shortenWakeInterval } from './wakeInterval';
 
 export interface ServerSettings {
   readonly game: GameConfig;
@@ -34,7 +36,6 @@ export const startMatchServer = async (
   const live = new LiveMatch(match, new SnapshotCodec(footballerSkeleton), ticksIn(network.inputTimeout));
   const room = new MatchRoom(live, {
     rules,
-    ticksPerSnapshot: network.ticksPerSnapshot,
     ticksPerReport: ticksIn(network.pingInterval),
   });
   const http = createServer((_request, response) => response.end('Ragdoll Football'));
@@ -44,7 +45,12 @@ export const startMatchServer = async (
     http.once('error', reject);
     http.listen(network.port, host, resolve);
   });
-  const timer = new FixedTimer(match.dt, () => room.tick());
+  const timer = new FixedTimer(
+    match.dt,
+    new ExactAlarm(shortenWakeInterval()),
+    () => room.isPlaying,
+    () => room.tick(),
+  );
   timer.start();
 
   return {

@@ -9,7 +9,7 @@ const TICK = 1 / 60;
 const DELAY = 2 * TICK;
 
 const createBuffer = (): SnapshotBuffer =>
-  new SnapshotBuffer(TICK, new PlaybackClock(createPlaybackTuning(), 2 * TICK));
+  new SnapshotBuffer(TICK, new PlaybackClock(createPlaybackTuning()));
 
 /** Every second tick, with a ball that rolls at 3 m/s. */
 const rolling = (index: number) => snapshotAt(index * 2, index * 2 * TICK * 3);

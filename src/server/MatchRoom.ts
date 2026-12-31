@@ -4,6 +4,7 @@ import { startObstacle, type RoomPhase } from '../room/RoomState';
 import { TEAMS, type Score } from '../simulation/Team';
 import type { LiveMatch } from './LiveMatch';
 import { Roster } from './Roster';
+import { SnapshotPacer } from './SnapshotPacer';
 
 /** One client, no matter how it is connected. */
 export interface PlayerConnection {
@@ -12,19 +13,22 @@ export interface PlayerConnection {
 
 export interface RoomSettings {
   readonly rules: RoomTuning;
-  readonly ticksPerSnapshot: number;
   /** Everybody gets a report about the room after every change and at least every so many ticks, for the pings. */
   readonly ticksPerReport: number;
 }
 
+interface Client {
+  readonly connection: PlayerConnection;
+  readonly pacer: SnapshotPacer;
+}
+
 /** Where the clients meet: they pick teams, play a match as soon as everybody is ready and then start over. */
 export class MatchRoom {
-  private readonly connections = new Map<string, PlayerConnection>();
+  private readonly clients = new Map<string, Client>();
   private readonly roster: Roster;
   private phase: RoomPhase = 'lobby';
   private lastScore: Score | null = null;
   private joined = 0;
-  private ticksSinceSnapshot = 0;
   private ticksSinceReport = 0;
 
   constructor(
@@ -34,26 +38,30 @@ export class MatchRoom {
     this.roster = new Roster(settings.rules.playersPerTeam);
   }
 
+  get isPlaying(): boolean {
+    return this.phase === 'playing';
+  }
+
   get clientCount(): number {
-    return this.connections.size;
+    return this.clients.size;
   }
 
   /** The id of the new client, or `null` when the room is full. */
   join(connection: PlayerConnection): string | null {
-    if (this.connections.size >= this.settings.rules.playersPerTeam * TEAMS.length) return null;
+    if (this.clients.size >= this.settings.rules.playersPerTeam * TEAMS.length) return null;
     // Part of every snapshot, so it is short.
     const id = String(++this.joined);
-    this.connections.set(id, connection);
+    this.clients.set(id, { connection, pacer: new SnapshotPacer() });
     this.tell(id, { type: 'welcome', playerId: id });
     return id;
   }
 
   leave(id: string): void {
-    if (!this.connections.delete(id)) return;
+    if (!this.clients.delete(id)) return;
     this.roster.leave(id);
     this.live.leave(id);
     if (this.phase === 'playing' && this.live.isEmpty) this.finish(null);
-    if (this.connections.size === 0) this.lastScore = null;
+    if (this.clients.size === 0) this.lastScore = null;
     this.settle();
   }
 
@@ -61,6 +69,9 @@ export class MatchRoom {
     switch (message.type) {
       case 'command':
         this.live.receive(id, message.sequence, message.command);
+        return;
+      case 'seen':
+        this.clients.get(id)?.pacer.confirm(message.tick);
         return;
       case 'ping':
         this.tell(id, { type: 'pong', sentAt: message.sentAt });
@@ -81,18 +92,17 @@ export class MatchRoom {
 
   /** Without a match or without clients the simulation stands still. */
   tick(): void {
-    if (this.connections.size === 0) return;
+    if (this.clients.size === 0) return;
     if (this.phase === 'playing') this.play();
     if (++this.ticksSinceReport >= this.settings.ticksPerReport) this.report();
   }
 
   private play(): void {
     this.live.step();
-    if (++this.ticksSinceSnapshot >= this.settings.ticksPerSnapshot) {
-      this.ticksSinceSnapshot = 0;
-      const updateFor = this.live.updates();
-      this.connections.forEach((connection, id) => connection.send(updateFor(id)));
-    }
+    const updateFor = this.live.updates();
+    this.clients.forEach(({ connection, pacer }, id) => {
+      if (pacer.isDue(this.live.tick)) connection.send(updateFor(id));
+    });
     const score = this.live.finalScore(this.settings.rules.goalsToWin);
     if (!score) return;
     this.finish(score);
@@ -127,10 +137,10 @@ export class MatchRoom {
     this.ticksSinceReport = 0;
     const { phase, lastScore } = this;
     const room = { phase, lastScore, members: this.roster.members };
-    for (const id of this.connections.keys()) this.tell(id, { type: 'room', room });
+    for (const id of this.clients.keys()) this.tell(id, { type: 'room', room });
   }
 
   private tell(id: string, message: ServerMessage): void {
-    this.connections.get(id)?.send(encode(message));
+    this.clients.get(id)?.connection.send(encode(message));
   }
 }

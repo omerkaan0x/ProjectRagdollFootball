@@ -16,6 +16,10 @@ export class LiveMatch {
     private readonly maxTicksWithoutInput: number,
   ) {}
 
+  get tick(): number {
+    return this.match.tick;
+  }
+
   get isEmpty(): boolean {
     return this.players.size === 0;
   }

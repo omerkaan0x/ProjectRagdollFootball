@@ -13,6 +13,11 @@ export class FixedSteps {
     return this.remainder / this.stepTime;
   }
 
+  /** Time until the next step is due. */
+  get untilNext(): number {
+    return this.stepTime - this.remainder;
+  }
+
   /** The number of steps that are due after `elapsed` more seconds. */
   advance(elapsed: number): number {
     this.remainder += Math.min(Math.max(elapsed, 0), this.maxElapsed);

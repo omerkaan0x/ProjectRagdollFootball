@@ -46,7 +46,7 @@ export const startOnline = async (container: HTMLElement): Promise<void> => {
   rememberName(name);
   const notice = new Notice(container);
   const input = new KeyboardMouseInput(screen.canvas);
-  const clock = new PlaybackClock(createPlaybackTuning(), network.ticksPerSnapshot * tickTime);
+  const clock = new PlaybackClock(createPlaybackTuning());
   const view = new OnlineView(new SnapshotBuffer(tickTime, clock), prediction);
   const conditions = createNetworkConditions();
   const traffic = new TrafficMeter();
@@ -62,7 +62,7 @@ export const startOnline = async (container: HTMLElement): Promise<void> => {
   notice.show('Sunucuya bağlanılıyor…');
   const openTransport = traffic.attachTo(withLag(openWebSocket, conditions));
   const codec = new SnapshotCodec(footballerSkeleton);
-  const connection = new MatchConnection(matchUrl(network.path), openTransport, codec, network.retryDelay, {
+  const connection = new MatchConnection(matchUrl(network.path), openTransport, codec, network, {
     onJoin: (playerId) => {
       notice.show('');
       room.join(playerId);

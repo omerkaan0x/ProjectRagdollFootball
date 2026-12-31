@@ -16,6 +16,8 @@ export const parseClientMessage = (text: string): ClientMessage | null => {
       return parseNumberedCommand(message);
     case 'ping':
       return parsePing(message);
+    case 'seen':
+      return isUint32(message.tick) ? { type: 'seen', tick: message.tick } : null;
     case 'name':
       return parseName(message);
     case 'team':
@@ -29,7 +31,7 @@ export const parseClientMessage = (text: string): ClientMessage | null => {
 
 const parseNumberedCommand = ({ sequence, command: value }: Record<string, unknown>): ClientMessage | null => {
   const command = parseCommand(value);
-  return command && isSequence(sequence) ? { type: 'command', sequence, command } : null;
+  return command && isUint32(sequence) ? { type: 'command', sequence, command } : null;
 };
 
 const parsePing = ({ sentAt, roundTrip }: Record<string, unknown>): ClientMessage | null => {
@@ -78,7 +80,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 
 const isTeam = (value: unknown): value is Team => TEAMS.some((team) => team === value);
 
-/** Has to fit into the 32 bits in which it is sent back. */
-const isSequence = (value: unknown): value is number => Number.isInteger(value) && value === (value as number) >>> 0;
+/** Command numbers and ticks travel in 32 bits. */
+const isUint32 = (value: unknown): value is number => Number.isInteger(value) && value === (value as number) >>> 0;
 
 const isFiniteNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);

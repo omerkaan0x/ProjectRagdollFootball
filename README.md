@@ -24,10 +24,14 @@ Oyun önce isim sorar, sonra takım menüsünü açar. İki takımda da oyuncu v
 takım seçip hazır verince oyuna girer. Maçta **Tab** basılıyken isimler ve pingler görünür. Oyuncu sayısı ve gol
 sınırı `src/config/RoomTuning.ts` içinde.
 
-Maçın sonucuna yalnızca sunucu karar verir. Tarayıcı tuşları (`PlayerCommand`) gönderir, saniyede 30 kez maçın durumunu
+Maçın sonucuna yalnızca sunucu karar verir. Tarayıcı tuşları (`PlayerCommand`) gönderir, saniyede 60 kez maçın durumunu
 (`SimulationSnapshot`) alır ve yumuşatarak gösterir. Durum ikili biçimde gider (`SnapshotCodec`, 3v3'te yaklaşık
-440 bayt). `PlaybackClock` maçı bağlantının düzenine göre 0,05 - 0,25 saniye geriden gösterir. Sayılar
+440 bayt). `PlaybackClock` maçı bağlantının düzenine göre 0,02 - 0,25 saniye geriden gösterir. Sayılar
 `src/config/NetworkTuning.ts` ve `src/config/PlaybackTuning.ts` içinde.
+
+Tarayıcı aldığı durumları bildirir. Bildirimler gecikirse hat dolmuş demektir: `SnapshotPacer` o oyuncuya daha seyrek
+gönderir, hat boşalınca yeniden hızlanır. Sunucunun adımlarını `ExactAlarm` tam zamanında başlatır. Bunun için Windows'tan
+1 ms'lik zamanlayıcı ister; Node.js 26'dan eski sürümlerde bu yoktur, o zaman maç boyunca bir işlemci çekirdeği dolu çalışır.
 
 Kendi oyuncun sunucuyu beklemez: `src/prediction` senin tuşlarını küçük bir yerel sahada hemen uygular. Her tuş
 kaydı numaralıdır; sunucu hangisini işlediğini geri bildirir ve aradaki fark yumuşakça kapanır. Top ayağındayken

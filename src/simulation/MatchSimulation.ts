@@ -15,7 +15,7 @@ export type CommandMap = ReadonlyMap<string, PlayerCommand>;
 
 /** Advances the match by fixed ticks. Runs the same in a browser, a test or a server. */
 export class MatchSimulation {
-  private tick = 0;
+  private ticks = 0;
   private readonly goalsOf: Record<Team, number> = { home: 0, away: 0 };
   private celebrating: Team | null = null;
   private celebrationLeft = 0;
@@ -29,6 +29,11 @@ export class MatchSimulation {
     private readonly rules: readonly MatchRule[],
     readonly dt: number,
   ) {}
+
+  /** How many ticks have passed. */
+  get tick(): number {
+    return this.ticks;
+  }
 
   get characters(): readonly FootballCharacter[] {
     return this.squad;
@@ -63,7 +68,7 @@ export class MatchSimulation {
     this.ball.applyEnvironment(this.dt);
     this.world.step(this.dt);
     this.updateScore();
-    this.tick++;
+    this.ticks++;
   }
 
   resetBall(position: Vec3 = ZERO): void {

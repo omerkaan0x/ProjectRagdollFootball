@@ -22,7 +22,12 @@ class Client {
   private sequence = 0;
 
   constructor(private readonly room: MatchRoom) {
-    this.id = room.join({ send: (data) => this.received.push(data) })!;
+    this.id = room.join({ send: (data) => this.receive(data) })!;
+  }
+
+  private receive(data: string | Uint8Array): void {
+    this.received.push(data);
+    if (typeof data !== 'string') this.say({ type: 'seen', tick: this.match.tick });
   }
 
   say(message: ClientMessage): void {
@@ -67,7 +72,6 @@ const createRoom = async (rules: Partial<RoomTuning> = {}) => {
   onTestFinished(() => match.dispose());
   const room = new MatchRoom(new LiveMatch(match, codec, 18), {
     rules: { ...createRoomTuning(), ...rules },
-    ticksPerSnapshot: 2,
     ticksPerReport: 60,
   });
   const run = (ticks: number, onTick?: () => void): void => {
