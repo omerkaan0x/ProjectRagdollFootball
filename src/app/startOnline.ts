@@ -86,8 +86,10 @@ export const startOnline = async (container: HTMLElement): Promise<void> => {
       const sequence = view.tick(command, seconds());
       if (room.isPlaying) connection.send(sequence, command);
     },
-    render: (alpha, frameTime) =>
-      screen.render(view.show(seconds(), alpha), input.consumeLook(), frameTime),
+    render: (alpha, frameTime) => {
+      screen.askForMouse(input.isMouseMissing);
+      screen.render(view.show(seconds(), alpha), input.consumeLook(), frameTime);
+    },
   }).start();
 };
 

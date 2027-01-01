@@ -129,9 +129,11 @@ bir metreden az, uzun koşan biri 6 metre kadar kayar.
 
 Sayılar `src/config/DefenceTuning.ts` ve `src/config/SlideTuning.ts` içinde.
 
-Ctrl+W tarayıcıda sekmeyi kapatır ve bunu bir pencerede hiçbir sayfa engelleyemez. `KeyboardGuard` bu yüzden Ctrl'ye ilk
-basıldığında tam ekrana geçer ve tuşları oyuna alır (Chrome ve Edge, `https` veya `localhost`). Esc ile tam ekrandan çıkılırsa sekme
-kapanmadan önce sorar. Yan yana iki pencerede denerken de böyledir.
+Ctrl+W tarayıcıda sekmeyi kapatır ve bunu bir sekmede hiçbir sayfa engelleyemez. Oyun bu yüzden tam ekranda oynanır: sahaya tıklamak ya
+da bir oyun tuşuna basmak fareyi (`MouseCapture`) ve tuşları (`KeyboardGuard`) oyuna alır. Ctrl tek başına yetmez, çünkü tarayıcılar
+onu tam ekran izni için saymaz. Esc ikisini de bırakır, oynamaya devam edince geri gelirler. Fare oyunda değilken ekranda bir ipucu
+çıkar. Chrome ve Edge'de sayfa uygulama olarak yüklenirse kendi penceresi olur ve tam ekran gerekmez. Tuşları veremeyen tarayıcılarda
+(Firefox, Safari) ve `https` ya da `localhost` olmayan adreslerde sekme, Ctrl basılıyken kapanmadan önce sorar.
 
 ## Kod kuralları
 

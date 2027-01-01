@@ -57,7 +57,9 @@ export const startPractice = async (container: HTMLElement): Promise<void> => {
       match.step(new Map([[PLAYER.id, input.sample(screen.aimYaw)]]));
       interpolator.push(match.snapshot());
     },
-    render: (alpha, frameTime) =>
-      screen.render(interpolator.sample(alpha), input.consumeLook(), frameTime),
+    render: (alpha, frameTime) => {
+      screen.askForMouse(input.isMouseMissing);
+      screen.render(interpolator.sample(alpha), input.consumeLook(), frameTime);
+    },
   }).start();
 };

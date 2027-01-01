@@ -42,6 +42,7 @@ export class Hud implements SnapshotView {
   private readonly power: HTMLElement;
   private readonly balance: HTMLElement;
   private readonly state: HTMLElement;
+  private readonly mouseHint: HTMLElement;
 
   constructor(container: HTMLElement, extraControls: readonly ControlHint[]) {
     const { root } = this;
@@ -49,6 +50,7 @@ export class Hud implements SnapshotView {
     root.innerHTML = `
       <div class="hud-score" data-part="score"></div>
       <div class="hud-banner" data-part="banner">GOL!</div>
+      <div class="hud-mouse" data-part="mouse">Kamerayı çevirmek için sahaya tıkla</div>
       <div class="hud-power"><div data-part="power"></div></div>
       <div class="hud-status">
         <span data-part="state"></span>
@@ -62,6 +64,7 @@ export class Hud implements SnapshotView {
     this.power = find('power');
     this.balance = find('balance');
     this.state = find('state');
+    this.mouseHint = find('mouse');
     this.follow(null);
   }
 
@@ -69,6 +72,11 @@ export class Hud implements SnapshotView {
   follow(playerId: string | null): void {
     this.playerId = playerId;
     this.root.hidden = playerId === null;
+  }
+
+  /** Tells the player how to get the mouse back to the game. */
+  askForMouse(isMissing: boolean): void {
+    this.mouseHint.classList.toggle('is-visible', isMissing);
   }
 
   update({ characters, score, celebrating }: SimulationSnapshot): void {

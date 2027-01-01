@@ -52,6 +52,22 @@ canvas {
   scale: 1;
 }
 
+.hud-mouse {
+  position: absolute;
+  bottom: 112px;
+  left: 50%;
+  translate: -50% 0;
+  padding: 6px 16px;
+  border-radius: 8px;
+  background: rgb(16 32 54 / 0.72);
+  white-space: nowrap;
+  visibility: hidden;
+}
+
+.hud-mouse.is-visible {
+  visibility: visible;
+}
+
 .hud-power,
 .hud-balance {
   overflow: hidden;

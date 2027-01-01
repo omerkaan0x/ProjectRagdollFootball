@@ -71,6 +71,11 @@ export class GameScreen {
     this.isFacingPlayerWay = false;
   }
 
+  /** Shows how to get the mouse back to the game while it does not turn the camera. */
+  askForMouse(isMissing: boolean): void {
+    this.hud.askForMouse(isMissing);
+  }
+
   toggleColliders(): void {
     this.colliders.visible = !this.colliders.visible;
   }

@@ -14,6 +14,7 @@ const GAME_KEYS = new Set(['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', '
 /** Keys that only mean something else to the browser while Ctrl is held. */
 const ACTION_KEYS = new Set(['KeyF', 'KeyQ', 'KeyV', 'KeyE', 'KeyC', 'KeyR', 'KeyG']);
 const DEFEND_KEYS = ['ControlLeft', 'ControlRight'];
+const PLAY_KEYS = new Set([...GAME_KEYS, ...ACTION_KEYS, ...DEFEND_KEYS]);
 
 /** Names for `MouseEvent.button`. */
 const MOUSE_BUTTONS: Readonly<Record<number, string>> = { 0: 'MouseLeft', 2: 'MouseRight' };
@@ -41,6 +42,11 @@ export class KeyboardMouseInput implements InputSource {
     addEventListener('mousemove', (event) => this.handleMouseMove(event));
     canvas.addEventListener('mousedown', (event) => this.handleMouseDown(event));
     canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+  }
+
+  /** Whether the player has to do something before the mouse turns the camera. */
+  get isMouseMissing(): boolean {
+    return !this.isPaused && !this.mouse.isUsable;
   }
 
   /** Keys and mouse belong to the page, for example while a menu is open. The player stands still. */
@@ -108,7 +114,11 @@ export class KeyboardMouseInput implements InputSource {
     if (this.isPaused || event.target instanceof HTMLInputElement) return;
     if (GAME_KEYS.has(event.code) || (event.ctrlKey && this.hasAction(event.code))) event.preventDefault();
     if (event.repeat) return;
-    if (DEFEND_KEYS.includes(event.code)) this.guard.claimKeys();
+    if (PLAY_KEYS.has(event.code)) {
+      // The mouse comes first: going to full screen uses up the permission that a key press gives.
+      this.mouse.handleKey();
+      this.guard.claimKeys();
+    }
     this.shortcuts[event.code]?.();
     this.press(event.code);
   }
@@ -119,11 +129,13 @@ export class KeyboardMouseInput implements InputSource {
 
   private handleMouseDown({ button }: MouseEvent): void {
     const code = MOUSE_BUTTONS[button];
-    if (!this.isPaused && code && this.mouse.handleClick()) this.press(code);
+    if (this.isPaused || !code) return;
+    if (this.mouse.handleClick()) this.press(code);
+    this.guard.claimKeys();
   }
 
   private handleMouseMove({ movementX, movementY }: MouseEvent): void {
-    if (!this.mouse.isActive) return;
+    if (this.isPaused || !this.mouse.isUsable) return;
     this.yaw -= movementX * MOUSE_SENSITIVITY;
     this.pitch += movementY * MOUSE_SENSITIVITY;
   }

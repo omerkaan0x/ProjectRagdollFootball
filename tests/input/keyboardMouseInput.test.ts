@@ -92,6 +92,22 @@ test('only the mouse turns the camera', () => {
   expect(input.consumeLook()).toEqual({ yaw: 0, pitch: 0 });
 });
 
+test('without the mouse the player is told, until a key or a click brings it back', async () => {
+  const input = createInput();
+  const canvas = document.pointerLockElement;
+  expect(input.isMouseMissing).toBe(false);
+  const page = { pointerLockElement: null as unknown };
+  vi.stubGlobal('document', page);
+  Object.assign(canvas!, { requestPointerLock: async () => void (page.pointerLockElement = canvas) });
+  expect(input.isMouseMissing).toBe(true);
+  fire('mousemove', { movementX: 40, movementY: 0 });
+  expect(input.consumeLook().yaw).toBe(0);
+  pressKey('KeyW');
+  await vi.waitFor(() => expect(input.isMouseMissing).toBe(false));
+  fire('mousemove', { movementX: 40, movementY: 0 });
+  expect(input.consumeLook().yaw).toBeLessThan(0);
+});
+
 test('while a menu is open, neither button nor key reaches the player', () => {
   const input = createInput();
   input.pause();
