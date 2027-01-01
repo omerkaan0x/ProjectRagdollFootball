@@ -31,8 +31,9 @@ export class StrikeReferee {
   private hasBall(player: FootballCharacter, players: readonly FootballCharacter[], ball: Vec3): boolean {
     const gapOf = ({ position }: FootballCharacter): number => distance(position, horizontal(ball));
     const gap = gapOf(player);
-    const { range, opponentRange } = this.tuning;
-    const isLost = players.some((other) => other.team !== player.team && gapOf(other) < Math.min(gap, opponentRange));
+    const { range, opponentRange, opponentLead } = this.tuning;
+    const lostFrom = Math.min(gap - opponentLead, opponentRange);
+    const isLost = players.some((other) => other.team !== player.team && gapOf(other) < lostFrom);
     return gap < range && !isLost;
   }
 }

@@ -31,6 +31,15 @@ export interface PredictionTuning {
   /** Seconds in which a corrected ball glides to its new place on the screen. */
   readonly ballGlideTime: number;
 
+  /** Metres between a shot and where another player will be, within which the shot is likely to be met by that player. */
+  readonly contestRange: number;
+  /** Metres between the two versions of the ball from which a shot next to another player is doubtful. */
+  readonly contestDrift: number;
+  /** Share of its speed with which such a shot is shown until the server has confirmed it. */
+  readonly contestedPace: number;
+  /** Seconds to look ahead to see whether the ball gets away from the player, towards somebody else. */
+  readonly slipTime: number;
+
   /** Other players closer than this (metres) are solid in the prediction. */
   readonly bodyRange: number;
 }
@@ -50,5 +59,9 @@ export const createPredictionTuning = (): PredictionTuning => ({
   maxBallDoubt: 0.3,
   ballFadeTime: 0.25,
   ballGlideTime: 0.12,
+  contestRange: 1.5,
+  contestDrift: 1,
+  contestedPace: 0.5,
+  slipTime: 0.2,
   bodyRange: 3.5,
 });
