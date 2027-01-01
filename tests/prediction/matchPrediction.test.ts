@@ -171,6 +171,36 @@ test('a shot past an opponent is not pulled back', async () => {
   expect(shootAndWatch(session, client)).toBeLessThan(0.1);
 });
 
+/** Metres by which a shot comes back that an opponent runs into. */
+const pullOfBlockedShot = async (tuning: SessionOptions['tuning']): Promise<number> => {
+  const session = await open({ players: 2, tuning });
+  const [client, opponent] = session.clients as [OnlineClient, OnlineClient];
+  session.run(1.3, [{ move: FORWARD }]);
+  session.run(0.6);
+  const ball = session.match.ball.body.position();
+  const rival = session.match.characters.find(({ id }) => id === opponent.id)!;
+  rival.shift(sub(vec3(ball.x + 3, 0, ball.z + 1.6), rival.position));
+  session.run(0.6);
+  let furthest = -Infinity;
+  let pulledBack = 0;
+  const look = (): void => {
+    furthest = Math.max(furthest, ballOf(client).z);
+    pulledBack = Math.max(pulledBack, furthest - ballOf(client).z);
+  };
+  const block = { move: vec3(-1, 0, 0), sprint: true };
+  session.run(0.35, [{}, block], look);
+  session.run(0.25, [{ shoot: true }, block], look);
+  session.run(1, [{}, block], look);
+  expect(rival.ballContacts).toBeGreaterThan(0);
+  return pulledBack;
+};
+
+test('a shot that an opponent is about to reach is shown carefully and comes back less far', async () => {
+  const [careful, hasty] = [await pullOfBlockedShot({}), await pullOfBlockedShot({ contestedPace: 1 })];
+  expect(hasty).toBeGreaterThan(1.5);
+  expect(careful).toBeLessThan(hasty * 0.6);
+});
+
 test('juggling is visible at once and only the feet move the ball', async () => {
   const session = await open();
   const [client] = session.clients as [OnlineClient];

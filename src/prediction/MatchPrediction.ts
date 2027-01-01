@@ -4,6 +4,7 @@ import type { PlayerCommand } from '../simulation/PlayerCommand';
 import type { CharacterSnapshot, SimulationSnapshot } from '../simulation/SimulationSnapshot';
 import type { Transform } from '../shared/math';
 import { BallPrediction } from './BallPrediction';
+import { Foresight } from './Foresight';
 import { PlayerPrediction } from './PlayerPrediction';
 import type { PredictedWorld } from './PredictedWorld';
 import { PredictionHistory } from './PredictionHistory';
@@ -28,6 +29,7 @@ export class MatchPrediction {
   private readonly player: PlayerPrediction;
   private readonly ball: BallPrediction;
   private readonly history = new PredictionHistory();
+  private readonly foresight: Foresight;
   private playerId: string | null = null;
   private sequence = 0;
   private lastTick = 0;
@@ -39,7 +41,8 @@ export class MatchPrediction {
     private readonly world: PredictedWorld,
   ) {
     this.player = new PlayerPrediction(tuning, world);
-    this.ball = new BallPrediction(tuning, world, this.player);
+    this.foresight = new Foresight(world.dt);
+    this.ball = new BallPrediction(tuning, world, this.player, this.foresight);
     this.previous = this.current = this.takePicture();
   }
 
@@ -52,6 +55,7 @@ export class MatchPrediction {
   follow(playerId: string | null): void {
     this.playerId = playerId;
     this.history.clear();
+    this.foresight.clear();
     this.player.follow();
     this.ball.reset();
   }
@@ -75,6 +79,7 @@ export class MatchPrediction {
   compare(snapshot: SimulationSnapshot, acknowledged: number): void {
     const elapsed = (snapshot.tick - this.lastTick) * this.world.dt;
     this.lastTick = snapshot.tick;
+    this.foresight.learn(snapshot);
     const server = snapshot.characters.find(({ id }) => id === this.playerId);
     if (!server || !this.tuning.enabled) return;
     const record = this.history.recall(acknowledged);

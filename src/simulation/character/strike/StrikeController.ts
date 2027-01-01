@@ -30,6 +30,8 @@ export interface StrikeInput extends Omit<StrikeWish, 'kind'> {
 const EARLY_CONTACT = 0.1;
 /** Seconds without a plan after which a player stops waiting for the ball. */
 const GIVE_UP_TIME = 0.12;
+/** Seconds for which a strike that has missed the ball can still turn out to have met it. */
+const SECOND_THOUGHT_TIME = 0.5;
 /** Metres between the expected and the actual ball up to which the swing still follows it. */
 const MAX_CORRECTION = 0.7;
 /** m/s by which the way to the ball may differ from where the player runs. */
@@ -77,6 +79,8 @@ export class StrikeController {
   /** The best plan at the moment, which may still change until the swing starts. */
   private plan: StrikePlan | null = null;
   private withoutPlan = 0;
+  /** Seconds since the last strike has missed the ball or was given up. */
+  private sinceMiss = Infinity;
   /** Seconds since the phase began, and since the leg that is drawn back was chosen. */
   private elapsed = 0;
   private drawnFor = 0;
@@ -163,16 +167,17 @@ export class StrikeController {
   }
 
   cancel(): void {
-    this.enter('idle');
-    this.strike = this.plan = this.pendingLeap = this.followUp = null;
+    this.finish();
     this.charge = 0;
-    this.needsJump = false;
+    this.sinceMiss = Infinity;
   }
 
   update(input: StrikeInput, dt: number): StrikeSwing | null {
     this.elapsed += dt;
     this.drawnFor += dt;
+    this.sinceMiss += dt;
     this.needsJump = false;
+    if (input.isMet && this.hasMissed(input)) return this.beginSwing(input, null, EARLY_CONTACT);
     switch (this.currentPhase) {
       case 'idle':
         this.isHeldOver &&= input.wanted !== null;
@@ -188,7 +193,7 @@ export class StrikeController {
       case 'swinging':
         return this.beginFollowUp(input) ? null : this.swing(input, dt);
       case 'recovering':
-        return this.beginFollowUp(input) ? null : this.recover(dt);
+        return this.beginFollowUp(input) ? null : this.recover(input, dt);
     }
   }
 
@@ -203,6 +208,31 @@ export class StrikeController {
   private enter(phase: StrikePhase): void {
     this.currentPhase = phase;
     this.elapsed = 0;
+  }
+
+  private finish(): void {
+    this.enter('idle');
+    this.strike = this.plan = this.pendingLeap = this.followUp = null;
+    this.needsJump = false;
+  }
+
+  private miss(): void {
+    this.finish();
+    this.sinceMiss = 0;
+  }
+
+  /** The button has been released, but there was no ball to meet, or not where the foot went. */
+  private hasMissed({ hasStruck }: StrikeInput): boolean {
+    switch (this.currentPhase) {
+      case 'idle':
+        return this.sinceMiss < SECOND_THOUGHT_TIME;
+      case 'charging':
+        return false;
+      case 'waiting':
+        return this.plan === null;
+      default:
+        return !hasStruck && this.striking === null && this.strike!.contactIn < 0;
+    }
   }
 
   private begin(kind: StrikeKind): void {
@@ -255,26 +285,23 @@ export class StrikeController {
       return this.approach(input, this.plan);
     }
     this.withoutPlan += dt;
-    if (this.withoutPlan > GIVE_UP_TIME) this.cancel();
+    if (this.withoutPlan > GIVE_UP_TIME) this.miss();
     return null;
   }
 
   /** Jumps or swings when it is time to. */
   private approach(input: StrikeInput, plan: StrikePlan): StrikeSwing | null {
     const { technique, moment } = plan;
-    if (input.isMet && !technique.leap) {
-      const after = Math.min(moment.after, EARLY_CONTACT);
-      return this.beginSwing(input, { ...plan, moment: { ...moment, after } });
-    }
+    if (input.isMet && !technique.leap) return this.beginSwing(input, plan, Math.min(moment.after, EARLY_CONTACT));
     if (moment.after <= technique.timing.windup) return this.beginSwing(input, plan);
     this.needsJump = isTimeToJump(technique, moment, input.stance);
     return this.drawBack(input);
   }
 
-  private beginSwing(input: StrikeInput, plan: StrikePlan | null): StrikeSwing {
+  private beginSwing(input: StrikeInput, plan: StrikePlan | null, after = plan?.moment.after): StrikeSwing {
     const { technique } = plan ?? { technique: this.fallback };
     const side = plan?.side ?? (this.currentKind === 'header' ? 'right' : input.stance.rearFoot);
-    const contactIn = plan?.moment.after ?? technique.timing.windup;
+    const contactIn = after ?? technique.timing.windup;
     const contact = plan?.moment.ball ?? technique.sweetSpots(side)[0];
     this.strike = { technique, side, contact, contactIn, windup: contactIn, overdue: 0, isTracking: plan !== null };
     if (plan) this.pendingLeap = this.leapFor(plan, input.stance);
@@ -292,6 +319,7 @@ export class StrikeController {
   private swing(input: StrikeInput, dt: number): StrikeSwing {
     const strike = this.strike!;
     strike.contactIn -= dt;
+    if (input.isMet) strike.contactIn = Math.min(strike.contactIn, EARLY_CONTACT);
     if (this.isWaitingForContact(strike, input)) {
       strike.contactIn = 0;
       strike.overdue += dt;
@@ -318,11 +346,12 @@ export class StrikeController {
     this.needsJump = isTimeToJump(strike.technique, moment, stance);
   }
 
-  private recover(dt: number): StrikeSwing | null {
+  private recover({ hasStruck }: StrikeInput, dt: number): StrikeSwing | null {
     this.strike!.contactIn -= dt;
     const t = clamp(this.elapsed / this.strike!.technique.timing.recover, 0, 1);
     const swing = this.pose(1 - smoothstep(0.2, 1, t));
-    if (t >= 1) this.cancel();
+    if (t >= 1 && hasStruck) this.cancel();
+    else if (t >= 1) this.miss();
     return swing;
   }
 

@@ -35,6 +35,12 @@ test('an opponent who was faster has the ball, but team mates and distant oppone
   expect(judge(vec3(0, 0.1, 2.2), playerAt('opponent', 'away', 3.6))).toBe(true);
 });
 
+test('a ball that both could play belongs to whoever strikes it', () => {
+  const opponentWith = (gap: number) => playerAt('opponent', 'away', 0.9 + gap);
+  expect(judge(vec3(0, 0, 0.9), opponentWith(0.9 - tuning.opponentLead + 0.05))).toBe(true);
+  expect(judge(vec3(0, 0, 0.9), opponentWith(0.9 - tuning.opponentLead - 0.05))).toBe(false);
+});
+
 test('the claim stays open for a moment, until the strike has met the ball here', () => {
   const referee = new StrikeReferee(tuning);
   const ball = vec3(0, 0.1, 1);
