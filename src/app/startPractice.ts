@@ -58,6 +58,6 @@ export const startPractice = async (container: HTMLElement): Promise<void> => {
       interpolator.push(match.snapshot());
     },
     render: (alpha, frameTime) =>
-      screen.render(interpolator.sample(alpha), input.consumeLook(frameTime), frameTime),
+      screen.render(interpolator.sample(alpha), input.consumeLook(), frameTime),
   }).start();
 };

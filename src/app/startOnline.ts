@@ -87,7 +87,7 @@ export const startOnline = async (container: HTMLElement): Promise<void> => {
       if (room.isPlaying) connection.send(sequence, command);
     },
     render: (alpha, frameTime) =>
-      screen.render(view.show(seconds(), alpha), input.consumeLook(frameTime), frameTime),
+      screen.render(view.show(seconds(), alpha), input.consumeLook(), frameTime),
   }).start();
 };
 

@@ -46,10 +46,9 @@ test('F heads for as long as it is held, G dives once per press', () => {
   expect(input.sample(0).dive).toBe(false);
 });
 
-test('E slides once per press and does not turn the camera', () => {
+test('E slides once per press', () => {
   const input = createInput();
   pressKey('KeyE');
-  expect(input.consumeLook(0.1).yaw).toBe(0);
   expect(input.sample(0).slide).toBe(true);
   expect(input.sample(0).slide).toBe(false);
 });
@@ -63,25 +62,24 @@ test('Q juggles for as long as it is held', () => {
   expect(input.sample(0).juggle).toBe(false);
 });
 
-test('C and R do a skill once per press and do not turn the camera', () => {
+test('C and R do a skill once per press', () => {
   const input = createInput();
   pressKey('KeyC');
-  expect(input.consumeLook(0.1).yaw).toBe(0);
   expect(input.sample(0)).toMatchObject({ roulette: true, rainbow: false });
   pressKey('KeyR');
   expect(input.sample(0)).toMatchObject({ roulette: false, rainbow: true });
   expect(input.sample(0)).toMatchObject({ roulette: false, rainbow: false });
 });
 
-test('Z and X turn the camera in opposite directions', () => {
+test('only the mouse turns the camera', () => {
   const input = createInput();
-  pressKey('KeyZ');
-  const turn = input.consumeLook(0.1).yaw;
-  fire('keyup', { code: 'KeyZ' });
-  input.sample(0);
-  pressKey('KeyX');
-  expect(turn).not.toBe(0);
-  expect(input.consumeLook(0.1).yaw).toBeCloseTo(-turn);
+  for (const code of ['KeyZ', 'KeyX', 'KeyC', 'KeyE', 'KeyQ', 'KeyR']) pressKey(code);
+  expect(input.consumeLook()).toEqual({ yaw: 0, pitch: 0 });
+  fire('mousemove', { movementX: 40, movementY: 20 });
+  const { yaw, pitch } = input.consumeLook();
+  expect(yaw).toBeLessThan(0);
+  expect(pitch).toBeGreaterThan(0);
+  expect(input.consumeLook()).toEqual({ yaw: 0, pitch: 0 });
 });
 
 test('while a menu is open, neither button nor key reaches the player', () => {

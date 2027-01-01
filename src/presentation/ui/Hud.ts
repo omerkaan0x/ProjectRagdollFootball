@@ -28,7 +28,7 @@ const CONTROLS: readonly ControlHint[] = [
   ['R', 'Topu başının üstünden aşır'],
   ['E', 'Kayarak müdahale'],
   ['G', 'Kendini at'],
-  ['Fare / Z X', 'Kamera'],
+  ['Fare', 'Kamera'],
 ];
 
 /** Score, shot power and balance of the local player. */

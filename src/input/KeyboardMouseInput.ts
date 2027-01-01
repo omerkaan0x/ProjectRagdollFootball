@@ -9,7 +9,6 @@ export interface LookDelta {
 }
 
 const MOUSE_SENSITIVITY = 0.0025;
-const KEY_TURN_SPEED = 2.4;
 const GAME_KEYS = new Set(['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
 /** Names for `MouseEvent.button`. */
@@ -72,9 +71,8 @@ export class KeyboardMouseInput implements InputSource {
   }
 
   /** Camera movement since the last call. */
-  consumeLook(dt: number): LookDelta {
-    const keyTurn = this.axis(['KeyZ'], ['KeyX']) * KEY_TURN_SPEED * dt;
-    const look = { yaw: this.yaw + keyTurn, pitch: this.pitch };
+  consumeLook(): LookDelta {
+    const look = { yaw: this.yaw, pitch: this.pitch };
     this.yaw = this.pitch = 0;
     return look;
   }
