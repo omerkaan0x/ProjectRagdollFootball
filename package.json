@@ -11,7 +11,9 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "assets:character": "node tools/export-character.mjs"
+    "assets:character": "node tools/export-character.mjs",
+    "desktop": "node tools/build-desktop.mjs && electron dist-desktop",
+    "build:desktop": "tsc --noEmit && node tools/build-desktop.mjs && node tools/package-desktop.mjs"
   },
   "dependencies": {
     "jolt-physics": "^1.1.2",
@@ -20,9 +22,11 @@
     "ws": "^8.23.4"
   },
   "devDependencies": {
+    "@electron/packager": "^20.3.1",
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
     "@types/ws": "^8.18.2",
+    "electron": "^45.8.3",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"

@@ -10,6 +10,8 @@ Tarayıcıda çalışan, aktif ragdoll fizikli 3D futbol oyunu. Three.js + Jolt 
 | `npm run server` | Online maçın sunucusunu başlatır (`npm run dev` de açık olmalı) |
 | `npm test` | Fizik, ağ ve mimari testleri |
 | `npm run build` | Tip kontrolü + yayın sürümü (`dist/`) |
+| `npm run desktop` | Masaüstü sürümünü exe yapmadan, kendi penceresinde açar |
+| `npm run build:desktop` | Tip kontrolü + Windows exe'si ve zip'i (`release/desktop/`) |
 | `npm run assets:character` | `.blend` karakterini oyunun yüklediği `.glb` dosyasına çevirir |
 
 ## Online deneme
@@ -53,6 +55,15 @@ Maçı açan bilgisayara Node.js LTS ve `cloudflared` gerekir (`winget install -
 `tools/host-match.bat` dosyasına çift tıklanınca oyun derlenir, maç açılır ve arkadaşlara gönderilecek link ekrana
 yazılır. Diğerleri yalnızca linki açar, ismini yazar ve takım seçer; modem ayarı gerekmez. Link her açılışta değişir ve bilen herkes girebilir.
 
+## Masaüstü sürümü (exe)
+
+Oyun Electron ile exe olur. Exe'nin içindeki sayfa web sürümüyle aynı koddur; yalnızca pencereyi açan kısım
+(`src/desktop`) ayrıdır. Sayfa orada `ragdoll://game/` adresinden açılır ve exe içinde olduğunu bu adresten anlar
+(`src/shared/desktopPage.ts`). Exe'de şimdilik yalnızca antrenman modu vardır; maç kurma ve Steam bağlantısı sonraki adımlardır.
+
+`npm run build:desktop` oyunun klasörünü ve arkadaşlara gönderilecek zip'i `release/desktop/` içine koyar. Zip
+açılır ve `Ragdoll Football.exe` çalıştırılır, kurulum gerekmez. Exe imzasız olduğu için Windows ilk açılışta uyarabilir.
+
 ## Klasörler
 
 ```
@@ -82,6 +93,7 @@ src/
     codec/            Maç durumunu küçük ikili biçime çevirir
     transport/        WebSocket hattı, yapay gecikme, veri ölçümü
   server/             Maç sunucusu: oda ve takımlar, maçın başlaması ve bitmesi, tuşların işlenmesi, yayın
+  desktop/            Exe: pencere ve sayfanın dosyaları (Electron)
   presentation/       Three.js görüntüsü, kamera, arayüz. Sadece snapshot okur.
   input/              Klavye ve fare -> PlayerCommand
   app/                Giriş noktası; tek oyunculu (startPractice) ve online (startOnline) mod
@@ -146,7 +158,7 @@ onu tam ekran izni için saymaz. Esc ikisini de bırakır, oynamaya devam edince
   bir kural = yeni `MatchRule`. Yeni vuruş = yeni `StrikeTechnique` + `StrikeMotion`. Yeni çalım = yeni `Skill` + `SkillMotion`.
   Yeni oyuncu kaynağı (bot, ağ) = yeni `InputSource`. Mevcut sınıflar değişmez.
 - **Bağımlılık yönü:** `app -> presentation / input / network / prediction -> simulation -> config / shared` ve
-  `server -> network -> room -> simulation`. Tarayıcı kodu sunucuyu, sunucu da görüntü kodunu bilmez.
+  `server -> network -> room -> simulation`. Tarayıcı kodu sunucuyu, sunucu da görüntü kodunu bilmez. Electron'u yalnızca `desktop` bilir.
   `tests/architecture` bu yönü denetler.
 - **Güvenlik:** Oyunculardan gelen her mesaj `parseClientMessage` içinde denetlenir; simülasyona ham veri girmez.
 - **Sabit adım:** Simülasyon 60 tick çalışır, girdisi `PlayerCommand`, çıktısı `SimulationSnapshot`.

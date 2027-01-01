@@ -46,12 +46,19 @@ test('the server needs nothing that only exists in a browser', () => {
 });
 
 test('the browser gets no server code', () => {
-  const isServerOnly = (target: string) => /^(server|ws|node:)/.test(target);
+  const isServerOnly = (target: string) => /^(server|desktop|electron|ws|node:)/.test(target);
   const browserFolders = ['app', 'presentation', 'input', 'network'];
   expect(browserFolders.flatMap((folder) => violations(folder, isServerOnly))).toEqual([]);
 });
 
+test('only the exe knows Electron, and it has no game code of its own', () => {
+  const isDesktopOnly = (target: string) => /^(desktop|electron)/.test(target);
+  expect(['server', 'room', 'prediction', 'simulation'].flatMap((folder) => violations(folder, isDesktopOnly))).toEqual([]);
+  const isForeign = (target: string) => !/^(electron$|node:|(desktop|server|network|config|shared)\/)/.test(target);
+  expect(violations('desktop', isForeign)).toEqual([]);
+});
+
 test('shared code and config depend on nothing above them', () => {
-  const isAbove = (target: string) => /^(simulation|room|prediction|presentation|input|app|network|server)\//.test(target);
+  const isAbove = (target: string) => /^(simulation|room|prediction|presentation|input|app|network|server|desktop)\//.test(target);
   expect([...violations('shared', isAbove), ...violations('config', isAbove)]).toEqual([]);
 });

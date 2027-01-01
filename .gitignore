@@ -1,6 +1,7 @@
 node_modules
 dist
 dist-server
+dist-desktop
 *.blend1
 release
 # Raw models hold folder paths of the computer they were made on
