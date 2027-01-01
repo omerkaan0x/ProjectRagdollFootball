@@ -45,7 +45,7 @@ export const startOnline = async (container: HTMLElement): Promise<void> => {
   ]);
   rememberName(name);
   const notice = new Notice(container);
-  const input = new KeyboardMouseInput(screen.canvas);
+  const input = new KeyboardMouseInput(screen.canvas, { KeyH: () => screen.toggleControls() });
   const clock = new PlaybackClock(createPlaybackTuning());
   const view = new OnlineView(new SnapshotBuffer(tickTime, clock), prediction);
   const conditions = createNetworkConditions();

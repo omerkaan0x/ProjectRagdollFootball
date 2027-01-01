@@ -31,6 +31,7 @@ const CONTROLS: readonly ControlHint[] = [
   ['E', 'Kayarak müdahale (uzun koşunca uzağa)'],
   ['G', 'Kendini at'],
   ['Fare', 'Kamera'],
+  ['H', 'Bu listeyi kapat / aç'],
 ];
 
 /** Score, shot power and balance of the local player. */
@@ -43,6 +44,7 @@ export class Hud implements SnapshotView {
   private readonly balance: HTMLElement;
   private readonly state: HTMLElement;
   private readonly mouseHint: HTMLElement;
+  private readonly controls: HTMLElement;
 
   constructor(container: HTMLElement, extraControls: readonly ControlHint[]) {
     const { root } = this;
@@ -56,7 +58,7 @@ export class Hud implements SnapshotView {
         <span data-part="state"></span>
         <div class="hud-balance" title="Denge"><div data-part="balance"></div></div>
       </div>
-      <dl class="hud-controls">${[...CONTROLS, ...extraControls].map(([key, action]) => `<dt>${key}</dt><dd>${action}</dd>`).join('')}</dl>`;
+      <dl class="hud-controls" data-part="controls">${[...CONTROLS, ...extraControls].map(([key, action]) => `<dt>${key}</dt><dd>${action}</dd>`).join('')}</dl>`;
     container.append(root);
     const find = (name: string): HTMLElement => root.querySelector<HTMLElement>(`[data-part="${name}"]`)!;
     this.score = find('score');
@@ -65,6 +67,7 @@ export class Hud implements SnapshotView {
     this.balance = find('balance');
     this.state = find('state');
     this.mouseHint = find('mouse');
+    this.controls = find('controls');
     this.follow(null);
   }
 
@@ -72,6 +75,11 @@ export class Hud implements SnapshotView {
   follow(playerId: string | null): void {
     this.playerId = playerId;
     this.root.hidden = playerId === null;
+  }
+
+  /** The list of keys is in the way once they are known. */
+  toggleControls(): void {
+    this.controls.hidden = !this.controls.hidden;
   }
 
   /** Tells the player how to get the mouse back to the game. */

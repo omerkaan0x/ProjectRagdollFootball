@@ -76,6 +76,10 @@ export class GameScreen {
     this.hud.askForMouse(isMissing);
   }
 
+  toggleControls(): void {
+    this.hud.toggleControls();
+  }
+
   toggleColliders(): void {
     this.colliders.visible = !this.colliders.visible;
   }

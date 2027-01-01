@@ -48,6 +48,7 @@ export const startPractice = async (container: HTMLElement): Promise<void> => {
   const input = new KeyboardMouseInput(screen.canvas, {
     KeyB: bringBall,
     KeyT: () => trainer.throwBall(screen.aimYaw),
+    KeyH: () => screen.toggleControls(),
   });
   const interpolator = new SnapshotInterpolator(match.snapshot());
   bringBall();

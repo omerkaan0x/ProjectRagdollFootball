@@ -10,10 +10,10 @@ const listen = (type: string, listener: Listener): void => void listeners.set(ty
 const fire = (type: string, event: object): void => listeners.get(type)?.forEach((listener) => listener(event));
 const pressKey = (code: string): void => fire('keydown', { code, repeat: false, preventDefault: () => undefined });
 
-const createInput = (): KeyboardMouseInput => {
+const createInput = (shortcuts: Readonly<Record<string, () => void>> = {}): KeyboardMouseInput => {
   const canvas = { addEventListener: listen } as unknown as HTMLCanvasElement;
   vi.stubGlobal('document', { pointerLockElement: canvas, exitPointerLock: () => undefined });
-  return new KeyboardMouseInput(canvas);
+  return new KeyboardMouseInput(canvas, shortcuts);
 };
 
 beforeEach(() => {
@@ -106,6 +106,19 @@ test('without the mouse the player is told, until a key or a click brings it bac
   await vi.waitFor(() => expect(input.isMouseMissing).toBe(false));
   fire('mousemove', { movementX: 40, movementY: 0 });
   expect(input.consumeLook().yaw).toBeLessThan(0);
+});
+
+test('a shortcut runs once per press, with Ctrl as well, but not while a menu is open', () => {
+  const toggleControls = vi.fn();
+  const input = createInput({ KeyH: toggleControls });
+  pressKey('KeyH');
+  fire('keydown', { code: 'KeyH', repeat: true, preventDefault: () => undefined });
+  expect(toggleControls).toHaveBeenCalledTimes(1);
+  fire('keydown', { code: 'KeyH', repeat: false, ctrlKey: true, preventDefault: () => undefined });
+  expect(toggleControls).toHaveBeenCalledTimes(2);
+  input.pause();
+  pressKey('KeyH');
+  expect(toggleControls).toHaveBeenCalledTimes(2);
 });
 
 test('while a menu is open, neither button nor key reaches the player', () => {
