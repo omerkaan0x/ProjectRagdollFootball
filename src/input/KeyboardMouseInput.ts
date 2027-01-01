@@ -58,9 +58,12 @@ export class KeyboardMouseInput implements InputSource {
       shoot: this.isActive('MouseLeft'),
       lob: this.isActive('MouseRight'),
       head: this.isActive('KeyF'),
+      juggle: this.isActive('KeyQ'),
       // A press, not a hold: keeping the key down must not bounce the player.
       jump: this.pressed.has('Space'),
       slide: this.pressed.has('KeyE'),
+      roulette: this.pressed.has('KeyC'),
+      rainbow: this.pressed.has('KeyR'),
       dive: this.pressed.has('KeyG'),
       aimYaw,
     };
@@ -70,7 +73,7 @@ export class KeyboardMouseInput implements InputSource {
 
   /** Camera movement since the last call. */
   consumeLook(dt: number): LookDelta {
-    const keyTurn = this.axis(['KeyZ'], ['KeyC']) * KEY_TURN_SPEED * dt;
+    const keyTurn = this.axis(['KeyZ'], ['KeyX']) * KEY_TURN_SPEED * dt;
     const look = { yaw: this.yaw + keyTurn, pitch: this.pitch };
     this.yaw = this.pitch = 0;
     return look;

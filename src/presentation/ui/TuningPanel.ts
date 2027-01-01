@@ -11,7 +11,7 @@ export interface TuningActions {
 export class TuningPanel {
   constructor(config: GameConfig, actions: TuningActions) {
     const gui = new GUI({ title: 'Ayarlar', width: 290 });
-    const { locomotion, jump, slide, kick, dribble, ragdoll, ball } = config;
+    const { locomotion, jump, slide, kick, dribble, juggle, skill, ragdoll, ball } = config;
 
     const tests = gui.addFolder('Deneme');
     tests.add(actions, 'pushPlayer').name('Beni it');
@@ -65,7 +65,14 @@ export class TuningPanel {
     dribbling.add(dribble, 'followSpeed', 0, 4).name('Vücudun topu takibi (m/s)');
     dribbling.add(ball, 'grassDrag', 0.2, 5).name('Çimin topu yavaşlatması');
 
-    [movement, balance, shooting, dribbling].forEach((folder) => folder.close());
+    const skills = gui.addFolder('Sektirme ve çalım');
+    skills.add(juggle, 'airTime', 0.6, 1.2).name('Sektirme yüksekliği (sn)');
+    skills.add(skill, 'patience', 0.2, 1.2).name('Çalım için topu bekleme (sn)');
+    skills.add(skill.roulette, 'maxPace', 2, 6).name('Marsilya dönüşü hızı (m/s)');
+    skills.add(skill.rainbow, 'maxPace', 2, 6).name('Rainbow hızı (m/s)');
+    skills.add(skill.rainbow, 'airTime', 1.1, 1.8).name('Rainbow yüksekliği (sn)');
+
+    [movement, balance, shooting, dribbling, skills].forEach((folder) => folder.close());
     if (innerWidth < 760) gui.close();
   }
 }

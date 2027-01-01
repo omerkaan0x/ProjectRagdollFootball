@@ -13,6 +13,9 @@ const COMMAND: PlayerCommand = {
   slide: true,
   dive: false,
   head: false,
+  juggle: true,
+  roulette: true,
+  rainbow: false,
   aimYaw: 1.2,
 };
 
@@ -29,6 +32,7 @@ test('a command arrives the way it was sent', () => {
   expect(command.move.x).toBeCloseTo(0.6);
   expect(command.move.z).toBeCloseTo(-0.8);
   expect(command).toMatchObject({ sprint: true, shoot: false, lob: true, jump: true, slide: true, dive: false });
+  expect(command).toMatchObject({ juggle: true, roulette: true, rainbow: false });
   expect(command.aimYaw).toBeCloseTo(1.2);
 });
 

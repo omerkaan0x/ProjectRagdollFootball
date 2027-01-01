@@ -33,6 +33,13 @@ test('without a new command the player keeps going but does not jump or slide ag
   expect(queue.acknowledged).toBe(1);
 });
 
+test('a skill is done once per press, and juggling goes on for as long as the key is held', () => {
+  const { queue, push } = createQueue();
+  push(1, { juggle: true, roulette: true, rainbow: true });
+  expect(queue.next()).toMatchObject({ juggle: true, roulette: true, rainbow: true });
+  expect(queue.next()).toMatchObject({ juggle: true, roulette: false, rainbow: false });
+});
+
 test('a player whose input stops coming stands still', () => {
   const { queue, push } = createQueue(3);
   push(1, { move: vec3(0, 0, 1), aimYaw: 2 });
@@ -46,10 +53,12 @@ test('late commands are skipped without losing a short press, and one stays as a
   const { queue, push } = createQueue();
   push(1);
   for (let i = 0; i < 5; i++) queue.next();
-  push(1, { jump: true, slide: true, lob: true, head: true });
+  push(1, { jump: true, slide: true, lob: true, head: true, juggle: true, roulette: true, rainbow: true });
   push(4);
-  expect(queue.next()).toMatchObject({ jump: true, slide: true, lob: true, head: true, aimYaw: 5 });
-  expect(queue.next()).toMatchObject({ jump: false, slide: false, lob: false, head: false, aimYaw: 6 });
+  const pressed = { jump: true, slide: true, lob: true, head: true, juggle: true, roulette: true, rainbow: true };
+  const released = { jump: false, slide: false, lob: false, head: false, juggle: false, roulette: false, rainbow: false };
+  expect(queue.next()).toMatchObject({ ...pressed, aimYaw: 5 });
+  expect(queue.next()).toMatchObject({ ...released, aimYaw: 6 });
 });
 
 test('a queue that is longer than necessary becomes shorter again', () => {

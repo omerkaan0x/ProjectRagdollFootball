@@ -127,6 +127,43 @@ test('a shot leaves the foot at once and ends in the same goal', async () => {
   expect(distance(ballOf(client), session.match.ball.body.position())).toBeLessThan(0.1);
 });
 
+test('juggling is visible at once and only the feet move the ball', async () => {
+  const session = await open();
+  const [client] = session.clients as [OnlineClient];
+  session.run(1.5, [{ move: FORWARD }]);
+  session.run(0.6);
+  const risenAt = timeUntil(session, { juggle: true }, () => ballOf(client).y > 0.3);
+  const placeBall = vi.spyOn(PredictedWorld.prototype, 'placeBall');
+  onTestFinished(() => placeBall.mockRestore());
+  let lowest = Infinity;
+  session.run(3, [{ juggle: true }], () => (lowest = Math.min(lowest, ballOf(client).y)));
+  expect(risenAt).toBeLessThan(0.3);
+  expect(placeBall).not.toHaveBeenCalled();
+  expect(lowest).toBeGreaterThan(0.25);
+});
+
+test.each(['roulette', 'rainbow'] as const)('a %s is visible at once and ends with the same ball', async (skill) => {
+  const session = await open();
+  const [client] = session.clients as [OnlineClient];
+  session.run(1.5, [{ move: FORWARD }]);
+  const contacts = () => client.prediction['world'].player!.ballContacts;
+  const before = contacts();
+  let previous = ballOf(client);
+  let longestStep = 0;
+  const look = () => {
+    longestStep = Math.max(longestStep, distance(ballOf(client), previous));
+    previous = ballOf(client);
+  };
+  session.run(1 / 60, [{ move: FORWARD, [skill]: true }], look);
+  session.run(0.4, [{ move: FORWARD }], look);
+  expect(contacts()).toBeGreaterThan(before);
+  session.run(1.5, [{ move: FORWARD }], look);
+  session.run(1, [], look);
+  expect(longestStep).toBeLessThan(0.3);
+  expect(distance(placeOf(client.player), placeOf(session.onServer(client)))).toBeLessThan(0.3);
+  expect(distance(ballOf(client), session.match.ball.body.position())).toBeLessThan(1);
+});
+
 test('the server decides who falls; afterwards the player reacts at once again', async () => {
   const session = await open();
   const [client] = session.clients as [OnlineClient];

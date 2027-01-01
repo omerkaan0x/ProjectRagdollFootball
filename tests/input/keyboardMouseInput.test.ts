@@ -54,6 +54,36 @@ test('E slides once per press and does not turn the camera', () => {
   expect(input.sample(0).slide).toBe(false);
 });
 
+test('Q juggles for as long as it is held', () => {
+  const input = createInput();
+  pressKey('KeyQ');
+  expect(input.sample(0).juggle).toBe(true);
+  expect(input.sample(0).juggle).toBe(true);
+  fire('keyup', { code: 'KeyQ' });
+  expect(input.sample(0).juggle).toBe(false);
+});
+
+test('C and R do a skill once per press and do not turn the camera', () => {
+  const input = createInput();
+  pressKey('KeyC');
+  expect(input.consumeLook(0.1).yaw).toBe(0);
+  expect(input.sample(0)).toMatchObject({ roulette: true, rainbow: false });
+  pressKey('KeyR');
+  expect(input.sample(0)).toMatchObject({ roulette: false, rainbow: true });
+  expect(input.sample(0)).toMatchObject({ roulette: false, rainbow: false });
+});
+
+test('Z and X turn the camera in opposite directions', () => {
+  const input = createInput();
+  pressKey('KeyZ');
+  const turn = input.consumeLook(0.1).yaw;
+  fire('keyup', { code: 'KeyZ' });
+  input.sample(0);
+  pressKey('KeyX');
+  expect(turn).not.toBe(0);
+  expect(input.consumeLook(0.1).yaw).toBeCloseTo(-turn);
+});
+
 test('while a menu is open, neither button nor key reaches the player', () => {
   const input = createInput();
   input.pause();

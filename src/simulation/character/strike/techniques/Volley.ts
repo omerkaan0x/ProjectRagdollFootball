@@ -1,9 +1,16 @@
-import type { KickTuning, LaunchTuning } from '../../../../config/KickTuning';
+import type { KickTuning } from '../../../../config/KickTuning';
 import { degrees, distance, smoothstep, vec3, type Vec3 } from '../../../../shared/math';
 import type { LegMeasurements, Side } from '../../../ragdoll/SkeletonDefinition';
 import { bootSpot, nearerFoot, signOf } from '../boot';
 import type { StrikeKind } from '../Strike';
-import type { StrikeFit, StrikeMoment, StrikeStance, StrikeTechnique, StrikingSpot } from '../StrikeTechnique';
+import type {
+  StrikeFit,
+  StrikeLaunch,
+  StrikeMoment,
+  StrikeStance,
+  StrikeTechnique,
+  StrikingSpot,
+} from '../StrikeTechnique';
 
 /** Lower balls are kicked like one on the ground. */
 const MIN_HEIGHT = 0.4;
@@ -27,8 +34,8 @@ export class Volley implements StrikeTechnique {
     private readonly leg: LegMeasurements,
   ) {}
 
-  launch(kind: StrikeKind): LaunchTuning | null {
-    return kind === 'header' ? null : this.tuning.volley[kind];
+  launch(kind: StrikeKind): StrikeLaunch | null {
+    return kind === 'shot' || kind === 'lob' ? { aimed: this.tuning.volley[kind] } : null;
   }
 
   isPossible(): boolean {

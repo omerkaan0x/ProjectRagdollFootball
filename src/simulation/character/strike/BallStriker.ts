@@ -11,22 +11,23 @@ export interface Launch {
   readonly curl: number;
 }
 
-/** Turns a boot or head that reaches the ball into a controlled shot, lob or header. */
+/** Lets a boot or the head that reaches the ball send it to where the player aims. */
 export class BallStriker {
   constructor(
     private readonly tuning: KickTuning,
     private readonly ballRadius: number,
   ) {}
 
-  /** Returns true when the spot was close enough and the ball has been launched. */
-  tryStrike(ball: RigidBody, part: RigidBody, { offset, reach }: StrikingSpot, launch: Launch): boolean {
+  reaches(ball: RigidBody, part: RigidBody, { offset, reach }: StrikingSpot): boolean {
     const spot = add(part.position(), rotate(part.rotation(), offset));
-    if (distance(spot, ball.position()) - this.ballRadius > reach) return false;
+    return distance(spot, ball.position()) - this.ballRadius <= reach;
+  }
+
+  launch(ball: RigidBody, launch: Launch): void {
     ball.setVelocity(
       lerpVec(ball.linearVelocity(), velocityOf(launch), this.tuning.aimAssist),
       vec3(0, -launch.curl * this.tuning.curlSpin, 0),
     );
-    return true;
   }
 }
 

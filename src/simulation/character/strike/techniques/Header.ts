@@ -1,8 +1,15 @@
 import type { JumpTuning } from '../../../../config/JumpTuning';
-import type { KickTuning, LaunchTuning } from '../../../../config/KickTuning';
+import type { KickTuning } from '../../../../config/KickTuning';
 import { degrees, smoothstep, vec3, type Vec3 } from '../../../../shared/math';
 import type { StrikeKind } from '../Strike';
-import type { StrikeFit, StrikeMoment, StrikeStance, StrikeTechnique, StrikingSpot } from '../StrikeTechnique';
+import type {
+  StrikeFit,
+  StrikeLaunch,
+  StrikeMoment,
+  StrikeStance,
+  StrikeTechnique,
+  StrikingSpot,
+} from '../StrikeTechnique';
 
 /** Metres from the pelvis up to the forehead. */
 const FOREHEAD = 0.77;
@@ -27,8 +34,8 @@ export class Header implements StrikeTechnique {
     private readonly gravity: number,
   ) {}
 
-  launch(kind: StrikeKind): LaunchTuning | null {
-    return kind === 'header' ? this.tuning.header : null;
+  launch(kind: StrikeKind): StrikeLaunch | null {
+    return kind === 'header' ? { aimed: this.tuning.header } : null;
   }
 
   isPossible(): boolean {

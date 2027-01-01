@@ -12,6 +12,7 @@ import { BallFollower } from './dribble/BallFollower';
 import { BallPlan } from './dribble/BallPlan';
 import { BallToucher } from './dribble/BallToucher';
 import { DribbleController } from './dribble/DribbleController';
+import { Dribbling } from './dribble/Dribbling';
 import { LegGuard } from './dribble/LegGuard';
 import { TouchFootwork } from './dribble/TouchFootwork';
 import { FootballCharacter } from './FootballCharacter';
@@ -23,16 +24,26 @@ import { FallenLayer } from './motion/layers/FallenLayer';
 import { GaitLayer } from './motion/layers/GaitLayer';
 import { GetUpLayer } from './motion/layers/GetUpLayer';
 import { JumpLayer } from './motion/layers/JumpLayer';
+import { SkillLayer } from './motion/layers/SkillLayer';
 import { SlideLayer } from './motion/layers/SlideLayer';
 import { StaggerLayer } from './motion/layers/StaggerLayer';
 import { StanceLayer } from './motion/layers/StanceLayer';
 import { StrikeLayer } from './motion/layers/StrikeLayer';
 import { PoseComposer } from './motion/PoseComposer';
+import { RainbowFlickMotion } from './motion/skills/RainbowFlickMotion';
+import { RouletteMotion } from './motion/skills/RouletteMotion';
 import { BicycleKickMotion } from './motion/strikes/BicycleKickMotion';
+import { FlickUpMotion } from './motion/strikes/FlickUpMotion';
+import { FootJuggleMotion } from './motion/strikes/FootJuggleMotion';
 import { GroundKickMotion } from './motion/strikes/GroundKickMotion';
 import { HeaderMotion } from './motion/strikes/HeaderMotion';
+import { KneeJuggleMotion } from './motion/strikes/KneeJuggleMotion';
 import { SupportFoot } from './motion/strikes/SupportFoot';
 import { VolleyMotion } from './motion/strikes/VolleyMotion';
+import { RainbowFlick } from './skills/moves/RainbowFlick';
+import { Roulette } from './skills/moves/Roulette';
+import { SkillController } from './skills/SkillController';
+import { SkillPerformer } from './skills/SkillPerformer';
 import { BodyGrip } from './slide/BodyGrip';
 import { SlideController } from './slide/SlideController';
 import { RunUp } from './RunUp';
@@ -44,13 +55,18 @@ import { GettingUpState } from './states/GettingUpState';
 import { JumpingState } from './states/JumpingState';
 import { SlidingState } from './states/SlidingState';
 import { BallStriker } from './strike/BallStriker';
+import { BallTosser } from './strike/BallTosser';
 import { BootGrip } from './strike/BootGrip';
 import { StrikeController } from './strike/StrikeController';
 import { StrikeForecast } from './strike/StrikeForecast';
 import { StrikePlanner } from './strike/StrikePlanner';
+import { Striking } from './strike/Striking';
 import { BicycleKick } from './strike/techniques/BicycleKick';
+import { FlickUp } from './strike/techniques/FlickUp';
+import { FootJuggle } from './strike/techniques/FootJuggle';
 import { GroundKick } from './strike/techniques/GroundKick';
 import { Header } from './strike/techniques/Header';
+import { KneeJuggle } from './strike/techniques/KneeJuggle';
 import { Volley } from './strike/techniques/Volley';
 import { VelocityPlanner } from './VelocityPlanner';
 
@@ -74,7 +90,11 @@ export const createFootballCharacter = (
   const heading = new Heading(locomotion, yaw);
   const planner = new VelocityPlanner(locomotion);
   const gait = new GaitClock(locomotion);
-  const ballPlan = new BallPlan(dribble, locomotion, new BallRoll(ball), planner);
+  const dt = 1 / physics.tickRate;
+  const roll = new BallRoll(ball);
+  const flight = new BallFlight(ball, physics.gravity, dt);
+  const ballPlan = new BallPlan(dribble, locomotion, roll, planner);
+  const footwork = new TouchFootwork(footballerLeg, footballerBoot, ball.radius, standingHeight);
 
   const stance = new StanceLayer(locomotion, footballerLeg, FOOTBALLER_PELVIS_HEIGHT);
   const gaitLayer = new GaitLayer(locomotion, footballerLeg);
@@ -84,24 +104,35 @@ export const createFootballCharacter = (
     volley: new VolleyMotion(footballerLeg, support),
     bicycle: new BicycleKickMotion(),
     header: new HeaderMotion(),
+    flickUp: new FlickUpMotion(support),
+    footJuggle: new FootJuggleMotion(support),
+    kneeJuggle: new KneeJuggleMotion(footballerLeg, support),
+  });
+  const skillLayer = new SkillLayer({
+    roulette: new RouletteMotion(config.skill.roulette, footwork),
+    rainbow: new RainbowFlickMotion(config.skill.rainbow, footballerLeg, footwork),
   });
   const stagger = new StaggerLayer();
   const jump = new JumpController(config.jump, physics.gravity);
   const slide = new SlideController(config.slide);
 
-  const dt = 1 / physics.tickRate;
   // New ways to play the ball go here and into the `StrikeLayer`. The first one is used when there is no ball.
   const techniques = [
     new GroundKick(kick),
     new Volley(kick, footballerLeg),
     new BicycleKick(kick, physics.gravity),
     new Header(kick, config.jump, physics.gravity),
+    new FlickUp(config.juggle),
+    new FootJuggle(config.juggle),
+    new KneeJuggle(config.juggle),
   ];
+  // New moves with several touches go here and into the `SkillLayer`.
+  const skills = [new Roulette(config.skill.roulette), new RainbowFlick(config.skill.rainbow)];
   const strikes = new StrikeController(kick, new StrikePlanner(techniques, kick, dt));
   const states = new CharacterStateMachine(
     {
       balanced: new BalancedState(
-        [stance, gaitLayer, new DribbleLayer(), strikeLayer, stagger],
+        [stance, gaitLayer, new DribbleLayer(), skillLayer, strikeLayer, stagger],
         ragdollTuning.fall,
         locomotion,
       ),
@@ -117,6 +148,8 @@ export const createFootballCharacter = (
     'balanced',
   );
 
+  const striker = new BallStriker(kick, ball.radius);
+  const toucher = new BallToucher(dribble, footballerBoot, ball.radius);
   return new FootballCharacter(id, team, {
     ragdoll,
     sensors,
@@ -128,29 +161,41 @@ export const createFootballCharacter = (
     strikes,
     composer: new PoseComposer(footballerLeg, FOOTBALLER_PELVIS_HEIGHT),
     ballHandler: new BallHandler({
-      ragdoll,
       sensors,
       heading,
-      gait,
       jump,
-      strikes,
-      forecast: new StrikeForecast(
-        new BallFlight(ball, physics.gravity, dt),
+      dribbling: new Dribbling({
+        ragdoll,
         sensors,
         heading,
+        gait,
+        plan: ballPlan,
+        follower: new BallFollower(dribble, ballPlan, planner),
+        controller: new DribbleController(dribble, footwork),
+        toucher,
+      }),
+      striking: new Striking({
+        ragdoll,
+        sensors,
+        heading,
+        planner,
         jump,
-        physics.gravity,
-        dt,
-        kick.patience,
-      ),
-      striker: new BallStriker(kick, ball.radius),
-      plan: ballPlan,
-      follower: new BallFollower(dribble, ballPlan, planner),
-      dribble: new DribbleController(
-        dribble,
-        new TouchFootwork(footballerLeg, footballerBoot, ball.radius, standingHeight),
-      ),
-      toucher: new BallToucher(dribble, footballerBoot, ball.radius),
+        controller: strikes,
+        forecast: new StrikeForecast(flight, sensors, heading, jump, physics.gravity, dt, kick.patience),
+        striker,
+        tosser: new BallTosser(flight),
+      }),
+      skills: new SkillPerformer({
+        ragdoll,
+        sensors,
+        heading,
+        planner,
+        controller: new SkillController(config.skill, skills),
+        striker,
+        toucher,
+        roll,
+        flight,
+      }),
       guard: new LegGuard(ragdoll),
       grip: new BootGrip(ragdoll, footballerSkeleton.parts.footL.friction),
     }),

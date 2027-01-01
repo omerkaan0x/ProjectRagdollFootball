@@ -23,9 +23,12 @@ const CONTROLS: readonly ControlHint[] = [
   ['F', 'Basılı tut, bırak: kafa'],
   ['Havadaki top', 'Tıkla: vole, zıplayıp tıkla: röveşata'],
   ['A / D + şut', 'Falso'],
+  ['Q', 'Topu kaldır, havadaysa sektir (basılı tut)'],
+  ['C', 'Marsilya dönüşü'],
+  ['R', 'Topu başının üstünden aşır'],
   ['E', 'Kayarak müdahale'],
   ['G', 'Kendini at'],
-  ['Fare / Z C', 'Kamera'],
+  ['Fare / Z X', 'Kamera'],
 ];
 
 /** Score, shot power and balance of the local player. */

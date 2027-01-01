@@ -1,5 +1,6 @@
 import type { Vec3 } from '../../../shared/math';
 import type { TouchPose } from '../dribble/TouchPose';
+import type { SkillAct } from '../skills/Skill';
 import type { StrikeSwing } from '../strike/Strike';
 import type { MotionFrame } from './MotionFrame';
 
@@ -13,6 +14,7 @@ export interface MotionContext {
   readonly velocity: Vec3;
   readonly acceleration: Vec3;
   readonly strike: StrikeSwing | null;
+  readonly skill: SkillAct | null;
   readonly touch: TouchPose | null;
   /** The ball while the player dribbles it. */
   readonly ball: Vec3 | null;

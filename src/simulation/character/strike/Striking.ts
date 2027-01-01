@@ -1,0 +1,199 @@
+import type { JuggleTuning } from '../../../config/JuggleTuning';
+import type { LaunchTuning } from '../../../config/KickTuning';
+import {
+  UNIT_X,
+  UNIT_Z,
+  add,
+  clamp,
+  degrees,
+  dot,
+  horizontal,
+  length,
+  rotate,
+  rotationY,
+  scale,
+  sub,
+  wrapAngle,
+  type Vec3,
+} from '../../../shared/math';
+import type { RigidBody } from '../../physics/RigidBody';
+import type { PlayerCommand } from '../../PlayerCommand';
+import type { Ragdoll } from '../../ragdoll/Ragdoll';
+import type { Side } from '../../ragdoll/SkeletonDefinition';
+import type { BodySensors } from '../BodySensors';
+import { yawOf, type Heading } from '../Heading';
+import type { JumpController } from '../jump/JumpController';
+import type { VelocityPlanner } from '../VelocityPlanner';
+import type { BallStriker } from './BallStriker';
+import type { BallTosser } from './BallTosser';
+import type { StrikeKind, StrikeSwing } from './Strike';
+import type { StrikeController } from './StrikeController';
+import type { StrikeForecast } from './StrikeForecast';
+
+/** Radians by which the direction may change with one touch. Any more would send the ball through the own body. */
+const MAX_TURN = degrees(60);
+
+export interface StrikingParts {
+  readonly ragdoll: Ragdoll;
+  readonly sensors: BodySensors;
+  readonly heading: Heading;
+  readonly planner: VelocityPlanner;
+  readonly jump: JumpController;
+  readonly controller: StrikeController;
+  readonly forecast: StrikeForecast;
+  readonly striker: BallStriker;
+  readonly tosser: BallTosser;
+}
+
+/** Everything that is done with one hit: shots, lobs, headers and keeping the ball in the air. */
+export class Striking {
+  private hasStruckBall = false;
+  private isContactTick = false;
+  private contacts = 0;
+
+  constructor(private readonly parts: StrikingParts) {}
+
+  get contactCount(): number {
+    return this.contacts;
+  }
+
+  get isIdle(): boolean {
+    return this.parts.controller.phase === 'idle';
+  }
+
+  get isAiming(): boolean {
+    return this.parts.controller.isAiming;
+  }
+
+  /** The body is carrying out a strike and cannot do anything else. */
+  get isSwinging(): boolean {
+    const { phase } = this.parts.controller;
+    return phase === 'swinging' || phase === 'recovering';
+  }
+
+  /** Somebody who waits for a volley must not trap the ball first. */
+  get isAwaitingFlight(): boolean {
+    return this.parts.controller.isAwaitingFlight;
+  }
+
+  /** The boot that is about to meet the ball and must not catch on the grass. */
+  get strikingFoot(): Side | null {
+    const { controller } = this.parts;
+    if (controller.phase === 'swinging' && controller.kind === 'juggle') return controller.swingingSide;
+    return controller.striking && controller.kind !== 'header' ? controller.striking.side : null;
+  }
+
+  /** Whether the ball has been struck in this very tick. */
+  get hasJustStruck(): boolean {
+    return this.isContactTick;
+  }
+
+  /**
+   * Whether only the strike itself may move the ball. A lob rises slowly past the swinging leg, which must not hit it a
+   * second time, and somebody who juggles plays the ball with one precise spot.
+   */
+  get isTouchDeliberate(): boolean {
+    const { kind } = this.parts.controller;
+    return kind === 'juggle' || (kind === 'lob' && this.hasStruckBall);
+  }
+
+  /** 0 unless a strike is being charged. */
+  get chargedPower(): number {
+    const { controller } = this.parts;
+    return controller.phase === 'charging' ? controller.power : 0;
+  }
+
+  /** Somebody who juggles goes where they have sent the ball, also before they can see it come down. */
+  course(wanted: Vec3): Vec3 | null {
+    return this.parts.controller.course(wanted) ?? this.parts.tosser.meeting?.velocity ?? null;
+  }
+
+  facing(command: PlayerCommand): number | null {
+    return this.parts.tosser.meeting?.yaw ?? this.parts.controller.facing(this.aimOf(command));
+  }
+
+  /** `isFree` is false while the player is busy with something else and cannot begin a strike. */
+  update(command: PlayerCommand, ball: RigidBody, isFree: boolean, dt: number): StrikeSwing | null {
+    const { controller, sensors, jump, forecast } = this.parts;
+    forecast.look(ball);
+    this.parts.tosser.update(dt);
+    if (wantedStrike(command) !== 'juggle') this.parts.tosser.forget();
+    this.isContactTick = false;
+    const stance = {
+      speed: length(horizontal(sensors.velocity)),
+      rearFoot: this.findRearFoot(),
+      footing: jump.footing,
+      pelvisHeight: sensors.pelvis.position.y,
+      verticalSpeed: sensors.verticalSpeed,
+    };
+    const wanted = isFree ? wantedStrike(command) : null;
+    const swing = controller.update(
+      { wanted, hasStruck: this.hasStruckBall, aimYaw: this.aimOf(command), stance, forecast },
+      dt,
+    );
+    if (!controller.striking) this.hasStruckBall &&= this.isSwinging;
+    else if (!this.hasStruckBall) this.strike(command, ball, controller.striking);
+    return swing;
+  }
+
+  cancel(): void {
+    this.parts.controller.cancel();
+    this.parts.tosser.forget();
+  }
+
+  private strike(
+    command: PlayerCommand,
+    ball: RigidBody,
+    { technique, side }: NonNullable<StrikeController['striking']>,
+  ): void {
+    const { controller, striker, ragdoll } = this.parts;
+    const spot = technique.spot(side);
+    if (!striker.reaches(ball, ragdoll.part(spot.part), spot)) return;
+    const launch = technique.launch(controller.kind)!;
+    if (technique.name === 'flickUp') this.parts.tosser.restart();
+    if ('toss' in launch) this.toss(command, ball, launch.toss);
+    else this.launch(command, ball, launch.aimed);
+    this.hasStruckBall = this.isContactTick = true;
+    this.contacts++;
+  }
+
+  private launch(command: PlayerCommand, ball: RigidBody, tuning: LaunchTuning): void {
+    const left = rotate(rotationY(command.aimYaw), UNIT_X);
+    this.parts.striker.launch(ball, {
+      tuning,
+      power: this.parts.controller.power,
+      aimYaw: command.aimYaw,
+      curl: dot(command.move, left),
+    });
+  }
+
+  /** This is the moment at which somebody who juggles can choose another way. */
+  private toss(command: PlayerCommand, ball: RigidBody, tuning: JuggleTuning): void {
+    const { tosser, sensors, planner, heading } = this.parts;
+    const turn = clamp(wrapAngle(this.wayOf(command) - heading.yaw), -MAX_TURN, MAX_TURN);
+    const yaw = heading.yaw + turn;
+    const velocity = scale(rotate(rotationY(yaw), UNIT_Z), length(planner.wanted));
+    const ground = add(sensors.pelvis.position, planner.travel(tuning.airTime, velocity));
+    tosser.toss(ball, tuning, { ground, yaw, velocity });
+  }
+
+  /** Somebody who juggles looks where they have sent the ball, everybody else to where it shall fly. */
+  private aimOf(command: PlayerCommand): number {
+    const kind = wantedStrike(command) ?? this.parts.controller.kind;
+    if (kind !== 'juggle') return command.aimYaw;
+    return this.parts.tosser.meeting?.yaw ?? this.wayOf(command);
+  }
+
+  private wayOf({ move }: PlayerCommand): number {
+    return length(move) > 0.1 ? yawOf(move) : this.parts.heading.yaw;
+  }
+
+  private findRearFoot(): Side {
+    const { ragdoll, heading } = this.parts;
+    const gap = heading.toLocal(sub(ragdoll.part('footL').position(), ragdoll.part('footR').position()));
+    return gap.z < 0 ? 'left' : 'right';
+  }
+}
+
+const wantedStrike = ({ shoot, lob, head, juggle }: PlayerCommand): StrikeKind | null =>
+  shoot ? 'shot' : lob ? 'lob' : head ? 'header' : juggle ? 'juggle' : null;

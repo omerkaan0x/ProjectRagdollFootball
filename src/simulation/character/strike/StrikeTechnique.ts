@@ -1,3 +1,4 @@
+import type { JuggleTuning } from '../../../config/JuggleTuning';
 import type { LaunchTuning } from '../../../config/KickTuning';
 import type { Vec3 } from '../../../shared/math';
 import type { PartName, Side } from '../../ragdoll/SkeletonDefinition';
@@ -45,6 +46,9 @@ export interface StrikeTiming {
   readonly recover: number;
 }
 
+/** Either away to where the player aims, or up so that it comes down at the player again. */
+export type StrikeLaunch = { readonly aimed: LaunchTuning } | { readonly toss: JuggleTuning };
+
 /** The spot of the body that meets the ball. */
 export interface StrikingSpot {
   readonly part: PartName;
@@ -63,10 +67,12 @@ export interface StrikeTechnique {
   readonly timing: StrikeTiming;
   /** Whether the kicking leg is drawn back while the button is held. */
   readonly drawsLegBack: boolean;
+  /** Whether the foot stays at the ball until it has met it, instead of swinging past. For gentle touches. */
+  readonly waitsForContact?: boolean;
   /** Whether the player runs a little to get to the ball in time. */
   readonly stepsToBall: boolean;
   /** How the ball leaves, or `null` if this technique does not serve that wish. */
-  launch(kind: StrikeKind): LaunchTuning | null;
+  launch(kind: StrikeKind): StrikeLaunch | null;
   isPossible(footing: Footing): boolean;
   /** `null` when the ball is out of reach. Only asked when the technique is possible. */
   fit(moment: StrikeMoment, stance: StrikeStance): StrikeFit | null;

@@ -11,9 +11,15 @@ export interface PlayerCommand {
   readonly lob: boolean;
   /** Like `shoot`, but with the head. */
   readonly head: boolean;
+  /** Lifts the ball off the grass and keeps it in the air, one touch after another for as long as it is held. */
+  readonly juggle: boolean;
   readonly jump: boolean;
   /** Slides feet first in the direction the player is facing. */
   readonly slide: boolean;
+  /** Spins around with the ball under the soles. */
+  readonly roulette: boolean;
+  /** Flicks the ball from behind over the own head. */
+  readonly rainbow: boolean;
   /** Falls over on purpose. */
   readonly dive: boolean;
   /** World yaw in radians. 0 looks along +Z. */
@@ -26,8 +32,11 @@ export const IDLE_COMMAND: PlayerCommand = {
   shoot: false,
   lob: false,
   head: false,
+  juggle: false,
   jump: false,
   slide: false,
+  roulette: false,
+  rainbow: false,
   dive: false,
   aimYaw: 0,
 };

@@ -5,7 +5,7 @@ import type { Ragdoll } from '../ragdoll/Ragdoll';
 import { PART_NAMES } from '../ragdoll/SkeletonDefinition';
 import type { CharacterSnapshot } from '../SimulationSnapshot';
 import type { Team } from '../Team';
-import type { BallHandler, BallPose } from './BallHandler';
+import { NO_BALL_POSE, type BallHandler, type BallPose } from './BallHandler';
 import type { BalanceMonitor } from './BalanceMonitor';
 import type { BodySensors } from './BodySensors';
 import { yawOf, type Heading } from './Heading';
@@ -32,10 +32,9 @@ export interface CharacterParts {
 /** Height of a unit vector along the spine above which somebody is not lying or falling. */
 const UPRIGHT = 0.6;
 
-/** How much faster a body turns in the air than one that stands on its feet. */
+/** How much faster a body turns in the air, and on the ball of one foot during a skill, than one that walks. */
 const SPIN_IN_AIR = 1.7;
-
-const NO_BALL_POSE: BallPose = { strike: null, touch: null, ball: null };
+const SPIN_IN_SKILL = 2;
 
 /** Connects input, body state and motion. The behaviour itself lives in the injected parts. */
 export class FootballCharacter {
@@ -150,8 +149,10 @@ export class FootballCharacter {
 
   private turn(command: PlayerCommand, ball: RigidBody, dt: number): void {
     const { heading, ballHandler } = this.parts;
+    const { spinYaw } = ballHandler;
+    if (spinYaw !== null) return heading.turnTowards(spinYaw, dt * SPIN_IN_SKILL);
     const moveYaw = length(command.move) > 0.1 ? yawOf(command.move) : heading.yaw;
-    heading.turnTowards(ballHandler.facing(ball, command.aimYaw) ?? moveYaw, dt);
+    heading.turnTowards(ballHandler.facing(command, ball) ?? moveYaw, dt);
   }
 
   /** The body still turns and strikes, but the player cannot run any more. */

@@ -1,11 +1,13 @@
 import { createAcrobaticsTuning, type AcrobaticsTuning } from './AcrobaticsTuning';
 import { createDribbleTuning, type DribbleTuning } from './DribbleTuning';
+import { createJuggleTuning, type JuggleTuning } from './JuggleTuning';
 import { createJumpTuning, type JumpTuning } from './JumpTuning';
 import { createKickTuning, type KickTuning } from './KickTuning';
 import { createLocomotionTuning, type LocomotionTuning } from './LocomotionTuning';
 import { createPhysicsTuning, type PhysicsTuning } from './PhysicsTuning';
 import { createBallTuning, createPitchTuning, type BallTuning, type PitchTuning } from './PitchTuning';
 import { createRagdollTuning, type RagdollTuning } from './RagdollTuning';
+import { createSkillTuning, type SkillTuning } from './SkillTuning';
 import { createSlideTuning, type SlideTuning } from './SlideTuning';
 
 /** All gameplay numbers. Each system receives only the section it needs. */
@@ -16,6 +18,8 @@ export interface GameConfig {
   readonly jump: JumpTuning;
   readonly slide: SlideTuning;
   readonly kick: KickTuning;
+  readonly juggle: JuggleTuning;
+  readonly skill: SkillTuning;
   readonly acrobatics: AcrobaticsTuning;
   readonly dribble: DribbleTuning;
   readonly ball: BallTuning;
@@ -29,6 +33,8 @@ export const createGameConfig = (): GameConfig => ({
   jump: createJumpTuning(),
   slide: createSlideTuning(),
   kick: createKickTuning(),
+  juggle: createJuggleTuning(),
+  skill: createSkillTuning(),
   acrobatics: createAcrobaticsTuning(),
   dribble: createDribbleTuning(),
   ball: createBallTuning(),

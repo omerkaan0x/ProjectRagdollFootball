@@ -1,9 +1,16 @@
-import type { KickTuning, LaunchTuning } from '../../../../config/KickTuning';
+import type { KickTuning } from '../../../../config/KickTuning';
 import { clamp, degrees, horizontal, length, smoothstep, sub, vec3, type Vec3 } from '../../../../shared/math';
 import type { Side } from '../../../ragdoll/SkeletonDefinition';
 import { bootSpot, signOf } from '../boot';
 import type { Leap, StrikeKind } from '../Strike';
-import type { StrikeFit, StrikeMoment, StrikeStance, StrikeTechnique, StrikingSpot } from '../StrikeTechnique';
+import type {
+  StrikeFit,
+  StrikeLaunch,
+  StrikeMoment,
+  StrikeStance,
+  StrikeTechnique,
+  StrikingSpot,
+} from '../StrikeTechnique';
 
 /** Where the ball is met, measured from the pelvis: straight above it, with the leg almost stretched. */
 const ABOVE_PELVIS = vec3(0.1, 0.74, -0.04);
@@ -35,8 +42,8 @@ export class BicycleKick implements StrikeTechnique {
     private readonly gravity: number,
   ) {}
 
-  launch(kind: StrikeKind): LaunchTuning | null {
-    return kind === 'header' ? null : this.tuning.bicycle[kind];
+  launch(kind: StrikeKind): StrikeLaunch | null {
+    return kind === 'shot' || kind === 'lob' ? { aimed: this.tuning.bicycle[kind] } : null;
   }
 
   isPossible(): boolean {

@@ -1,10 +1,17 @@
-import type { KickTuning, LaunchTuning } from '../../../../config/KickTuning';
+import type { KickTuning } from '../../../../config/KickTuning';
 import { horizontal, length, smoothstep, vec3, type Vec3 } from '../../../../shared/math';
 import type { Side } from '../../../ragdoll/SkeletonDefinition';
 import { bootSpot, nearerFoot, signOf } from '../boot';
 import type { Footing } from '../../jump/JumpController';
 import type { StrikeKind } from '../Strike';
-import type { StrikeFit, StrikeMoment, StrikeStance, StrikeTechnique, StrikingSpot } from '../StrikeTechnique';
+import type {
+  StrikeFit,
+  StrikeLaunch,
+  StrikeMoment,
+  StrikeStance,
+  StrikeTechnique,
+  StrikingSpot,
+} from '../StrikeTechnique';
 
 /** Metres between the player and the ball. */
 const REACH = 1.1;
@@ -25,8 +32,8 @@ export class GroundKick implements StrikeTechnique {
 
   constructor(private readonly tuning: KickTuning) {}
 
-  launch(kind: StrikeKind): LaunchTuning | null {
-    return kind === 'header' ? null : this.tuning.ground[kind];
+  launch(kind: StrikeKind): StrikeLaunch | null {
+    return kind === 'shot' || kind === 'lob' ? { aimed: this.tuning.ground[kind] } : null;
   }
 
   isPossible(footing: Footing): boolean {

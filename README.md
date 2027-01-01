@@ -64,9 +64,11 @@ src/
   simulation/         Oyunun kendisi. Three.js ve tarayıcı bilmez; sunucuda da çalışır.
     physics/          Fizik arayüzleri; jolt/ bunların tek uygulaması
     ragdoll/          İskelet, eklem sınırları, kas güçleri
-    character/        Durumlar, denge, yürüyüş, zıplama, kayma, top sürme
-      strike/         Topa vuruş: techniques/ içinde yerden şut, vole, röveşata ve kafa
-      motion/         Hareketler; strikes/ içinde her vuruşun görünüşü
+    character/        Durumlar, denge, yürüyüş, zıplama, kayma
+      dribble/        Ayakla top sürme
+      strike/         Topa tek dokunuş: techniques/ içinde yerden şut, vole, röveşata, kafa ve sektirme
+      skills/         Birkaç dokunuşluk çalımlar: moves/ içinde marsilya dönüşü ve rainbow flick
+      motion/         Hareketler; strikes/ ve skills/ içinde her vuruşun ve çalımın görünüşü
     rules/            Oyuncular arasında olanlar: çarpışma, sıkışma, kayarak müdahale
     ball/  pitch/
   prediction/         Kendi oyuncunu ve topu tarayıcıda önden hesaplar, sunucuya göre düzeltir
@@ -97,11 +99,26 @@ Farenin tuşları ayakla (sol: şut, sağ: aşırtma), **F** kafayla vurur. Tuş
 
 Vuruş hızları `src/config/KickTuning.ts` içinde.
 
+## Sektirme ve çalımlar
+
+**Q** yerdeki topu ayakla havaya kaldırır, havadaki topu sektirir; basılı tutulunca sektirme sürer. Bunlar da birer
+`StrikeTechnique`'tir (`FlickUp`, `FootJuggle`, `KneeJuggle`), yalnızca güç dolmasını beklemezler. `BallTosser` topu,
+oyuncunun 0,8 saniye sonra olacağı yere atar: ayak, ayak, diz. Oyuncu o topa kadar yolunu değiştirmez; yeni yön bir
+sonraki dokunuşta verilir. Sektirirken şuta veya kafaya basınca vole ya da kafa gelir.
+
+**C** marsilya dönüşü, **R** rainbow flick yapar. Bir `Skill`, hangi saniyede hangi ayağın topa nerede dokunup onu nereye
+göndereceğini ve vücudun nasıl döneceğini söyler. `SkillController` topun uygun yere gelmesini bekler ve sırayı yürütür;
+ayak geç kalırsa hareket onu bekler. `SkillPerformer` topu ancak ayak gerçekten değince yollar, aynı adlı `SkillMotion`
+bacakları oynatır. Düşünce, zıplayınca veya kayınca çalım yarıda kalır.
+
+Sayılar `src/config/JuggleTuning.ts` ve `src/config/SkillTuning.ts` içinde.
+
 ## Kod kuralları
 
 - **Tek sorumluluk:** Her sınıf tek iş yapar; bağımlılıklarını dışarıdan alır.
 - **Genişletme:** Yeni hareket = yeni `MotionLayer`. Yeni durum = yeni `CharacterState`. Oyuncular arasında yeni
-  bir kural = yeni `MatchRule`. Yeni vuruş = yeni `StrikeTechnique` + `StrikeMotion`. Yeni oyuncu kaynağı (bot, ağ) = yeni `InputSource`. Mevcut sınıflar değişmez.
+  bir kural = yeni `MatchRule`. Yeni vuruş = yeni `StrikeTechnique` + `StrikeMotion`. Yeni çalım = yeni `Skill` + `SkillMotion`.
+  Yeni oyuncu kaynağı (bot, ağ) = yeni `InputSource`. Mevcut sınıflar değişmez.
 - **Bağımlılık yönü:** `app -> presentation / input / network / prediction -> simulation -> config / shared` ve
   `server -> network -> room -> simulation`. Tarayıcı kodu sunucuyu, sunucu da görüntü kodunu bilmez.
   `tests/architecture` bu yönü denetler.

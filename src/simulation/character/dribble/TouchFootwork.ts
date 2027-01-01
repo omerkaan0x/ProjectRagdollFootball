@@ -70,7 +70,7 @@ export class TouchFootwork {
   }
 
   /** The sole touches the ball at `angle` from its top, on the player's side. */
-  private soleOnTop(ball: Vec3): FootTarget {
+  soleOnTop(ball: Vec3): FootTarget {
     const inFront = smoothstep(0.1, 0.45, ball.z);
     const angle = TRAP_ANGLE * inFront;
     const contactOnSole = lerp(this.boot.offset.z, FOREFOOT, inFront);

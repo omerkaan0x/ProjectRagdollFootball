@@ -2,10 +2,10 @@ import type { Vec3 } from '../../../shared/math';
 import type { Side } from '../../ragdoll/SkeletonDefinition';
 
 /** What the player asks for. The ball decides which move that becomes. */
-export type StrikeKind = 'shot' | 'lob' | 'header';
+export type StrikeKind = 'shot' | 'lob' | 'header' | 'juggle';
 
 /** The moves with which a player can play the ball. */
-export type StrikeName = 'ground' | 'volley' | 'bicycle' | 'header';
+export type StrikeName = 'ground' | 'volley' | 'bicycle' | 'header' | 'flickUp' | 'footJuggle' | 'kneeJuggle';
 
 /**
  * - `charging`: the button is held.

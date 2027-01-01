@@ -2,6 +2,9 @@ import type { LocomotionTuning } from '../../config/LocomotionTuning';
 import { ZERO, add, clampLength, length, normalize, scale, sub, type Vec3 } from '../../shared/math';
 import type { PlayerCommand } from '../PlayerCommand';
 
+/** m/s below which somebody counts as standing. */
+const STANDING_SPEED = 0.1;
+
 /** Turns input into a velocity that changes at a believable rate. */
 export class VelocityPlanner {
   private current: Vec3 = ZERO;
@@ -24,19 +27,19 @@ export class VelocityPlanner {
   }
 
   get isMoving(): boolean {
-    return length(this.target) > 0.1;
+    return length(this.target) > STANDING_SPEED;
   }
 
-  /** Metres covered in the given time while speeding up to the wanted velocity. Infinity needs a full stop. */
-  travel(seconds: number): Vec3 {
-    const change = sub(this.target, this.current);
+  /** Metres covered in the given time while speeding up to a velocity. Infinity needs a full stop. */
+  travel(seconds: number, target: Vec3 = this.target): Vec3 {
+    const change = sub(target, this.current);
     const rampTime = length(change) / this.tuning.acceleration;
     if (seconds < rampTime) {
       const gained = scale(normalize(change), (this.tuning.acceleration * seconds ** 2) / 2);
       return add(scale(this.current, seconds), gained);
     }
     const ramp = add(scale(this.current, rampTime), scale(change, rampTime / 2));
-    return this.isMoving ? add(ramp, scale(this.target, seconds - rampTime)) : ramp;
+    return length(target) > STANDING_SPEED ? add(ramp, scale(target, seconds - rampTime)) : ramp;
   }
 
   /** Starts again from the velocity that the body has at the moment. */
