@@ -15,7 +15,9 @@ export class OnlineView {
     this.prediction.follow(playerId);
   }
 
+  /** The next match may run in another room, which counts its own ticks. */
   leave(): void {
+    this.buffer.clear();
     this.prediction.follow(null);
   }
 

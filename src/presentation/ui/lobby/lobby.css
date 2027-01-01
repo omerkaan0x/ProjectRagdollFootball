@@ -1,0 +1,81 @@
+/* Always the same size, so that nothing jumps when rooms come and go. */
+.room-panel.lobby {
+  display: flex;
+  flex-direction: column;
+  height: min(480px, calc(100vh - 32px));
+}
+
+.lobby-rooms {
+  flex: 1;
+  min-height: 0;
+  /* Space for the outline of a button that has the keyboard. */
+  margin: 0 -5px -5px;
+  padding: 0 5px 5px;
+  overflow: auto;
+}
+
+.lobby-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lobby-row {
+  display: grid;
+  grid-template-columns: 1fr 96px;
+  gap: 10px;
+}
+
+.lobby-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 16px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.08);
+}
+
+.lobby-card .room-name,
+.lobby-players {
+  font-weight: 600;
+}
+
+.lobby-players {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.lobby-detail,
+.lobby-hint {
+  margin: 0;
+  color: #b9c7d9;
+  font-size: 14px;
+}
+
+.lobby-detail.is-playing {
+  color: #ffd479;
+}
+
+.lobby-hint {
+  padding: 48px 0;
+  font-size: inherit;
+  text-align: center;
+}
+
+.lobby-status:not(:empty) {
+  margin-bottom: 16px;
+  color: #ffd479;
+}
+
+@media (max-width: 480px) {
+  .lobby-row {
+    grid-template-columns: 1fr 76px;
+  }
+
+  .lobby-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 10px;
+  }
+}

@@ -1,14 +1,21 @@
-import type { RoomMember } from '../../../room/RoomState';
+import type { RoomMember, RoomState } from '../../../room/RoomState';
 import { TEAMS } from '../../../simulation/Team';
 import { createElement } from '../createElement';
+import { createPlayerList } from './PlayerRow';
 import { TEAM_NAMES, pingText } from './roomTexts';
 import './room.css';
 
-/** The players of both teams with their pings, over the running match. */
+/** The players of both teams with their pings, over the running match. The host can throw players out here as well. */
 export class Scoreboard {
-  private readonly element = createElement('div', 'room-panel room-teams scoreboard');
+  private readonly lists;
+  private readonly element: HTMLElement;
 
-  constructor(container: HTMLElement) {
+  constructor(container: HTMLElement, onKick: (playerId: string) => void) {
+    this.lists = TEAMS.map((team) => ({ team, list: createPlayerList(onKick) }));
+    const columns = this.lists.map(({ team, list }) =>
+      createElement('section', `room-team is-${team}`, createElement('h2', 'room-team-name', TEAM_NAMES[team]), list.element),
+    );
+    this.element = createElement('div', 'room-panel room-teams scoreboard', ...columns);
     this.isVisible = false;
     container.append(this.element);
   }
@@ -17,27 +24,11 @@ export class Scoreboard {
     this.element.hidden = !isVisible;
   }
 
-  update(members: readonly RoomMember[], ownId: string): void {
-    const teams = TEAMS.map((team) =>
-      createElement(
-        'section',
-        `room-team is-${team}`,
-        createElement('h2', 'room-team-name', TEAM_NAMES[team]),
-        createElement(
-          'ul',
-          'room-list',
-          ...members.filter((member) => member.team === team).map((member) => rowOf(member, member.id === ownId)),
-        ),
-      ),
-    );
-    this.element.replaceChildren(...teams);
+  update({ members, hostId }: RoomState, own: RoomMember): void {
+    const entries = members.map((member) => {
+      const isOwn = member.id === own.id;
+      return { member, isOwn, canKick: own.id === hostId && !isOwn, mark: pingText(member.ping) };
+    });
+    for (const { team, list } of this.lists) list.update(entries.filter(({ member }) => member.team === team));
   }
 }
-
-const rowOf = ({ name, ping }: RoomMember, isOwn: boolean): HTMLElement =>
-  createElement(
-    'li',
-    isOwn ? 'room-row is-own' : 'room-row',
-    createElement('span', 'room-name', name),
-    createElement('span', 'room-mark', pingText(ping)),
-  );

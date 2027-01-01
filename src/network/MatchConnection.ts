@@ -1,28 +1,34 @@
 import type { NetworkTuning } from '../config/NetworkTuning';
+import type { RoomSettings } from '../room/RoomSettings';
 import type { RoomState } from '../room/RoomState';
+import type { RoomSummary } from '../room/RoomSummary';
 import type { PlayerCommand } from '../simulation/PlayerCommand';
 import type { SimulationSnapshot } from '../simulation/SimulationSnapshot';
 import type { Team } from '../simulation/Team';
 import { decodeUpdate } from './codec/matchUpdate';
 import type { SnapshotCodec } from './codec/SnapshotCodec';
-import { ROOM_FULL, decodeServerMessage, encode, type ClientMessage, type ServerMessage } from './messages';
+import { decodeServerMessage, encode, type ClientMessage, type RefusalReason, type ServerMessage } from './messages';
 import type { MessageData, OpenTransport, Transport } from './transport/Transport';
 
-export type DisconnectReason = 'full' | 'unreachable';
-
 export interface MatchEvents {
-  /** Also called after every reconnection, with a new player. */
+  /** All rooms, as long as the client is in none: after every connection, after leaving a room and with every change. */
+  readonly onRooms: (rooms: readonly RoomSummary[]) => void;
+  /** The client has no room: it did not get in, was kicked, or the room has broken down. */
+  readonly onRefuse: (reason: RefusalReason) => void;
+  /** `key`: for `joinRoom`, if this client has opened the room. */
+  readonly onEnter: (code: string, key: string | null) => void;
+  /** Follows `onEnter`. The client is a new player in every room. */
   readonly onJoin: (playerId: string) => void;
   /** Who is there and whether a match is running. */
   readonly onRoom: (room: RoomState) => void;
   /** `acknowledged` is the last command of this player that is part of the snapshot. */
   readonly onSnapshot: (snapshot: SimulationSnapshot, acknowledged: number) => void;
-  readonly onDisconnect: (reason: DisconnectReason) => void;
+  readonly onDisconnect: () => void;
   /** The answer to `ping`: seconds for the way to the server and back. */
   readonly onPong?: (roundTrip: number) => void;
 }
 
-/** The client's side of the network: enters the room and keeps trying when the connection is lost. */
+/** The client's side of the network: speaks with the lobby and the room and keeps trying when the connection is lost. */
 export class MatchConnection {
   private transport: Transport | null = null;
   private retry: ReturnType<typeof setTimeout> | undefined;
@@ -39,14 +45,27 @@ export class MatchConnection {
 
   open(): void {
     this.lastRoundTrip = null;
-    this.lastConfirmed = -Infinity;
     this.transport = this.openTransport(this.url, {
       onMessage: (data) => this.receive(data),
-      onClose: (code) => {
-        this.events.onDisconnect(code === ROOM_FULL ? 'full' : 'unreachable');
+      onClose: () => {
+        this.events.onDisconnect();
         this.retry = setTimeout(() => this.open(), this.tuning.retryDelay * 1000);
       },
     });
+  }
+
+  /** Opens a room and enters it. */
+  openRoom(settings: RoomSettings): void {
+    this.post({ type: 'open', settings });
+  }
+
+  /** With the `key` from `onEnter` the one who has opened the room is its host again. */
+  joinRoom(code: string, key: string | null): void {
+    this.post({ type: 'join', code, key });
+  }
+
+  leaveRoom(): void {
+    this.post({ type: 'leave' });
   }
 
   /** Has to follow every `onJoin`. */
@@ -60,6 +79,19 @@ export class MatchConnection {
 
   setReady(isReady: boolean): void {
     this.post({ type: 'ready', isReady });
+  }
+
+  /** This and the next two: only for the host. */
+  startMatch(): void {
+    this.post({ type: 'start' });
+  }
+
+  kick(playerId: string): void {
+    this.post({ type: 'kick', playerId });
+  }
+
+  changeSettings(settings: RoomSettings): void {
+    this.post({ type: 'settings', settings });
   }
 
   send(sequence: number, command: PlayerCommand): void {
@@ -99,7 +131,18 @@ export class MatchConnection {
 
   private handle(message: ServerMessage): void {
     switch (message.type) {
+      case 'rooms':
+        this.events.onRooms(message.rooms);
+        break;
+      case 'refused':
+        this.events.onRefuse(message.reason);
+        break;
+      case 'entered':
+        this.events.onEnter(message.code, message.key);
+        break;
       case 'welcome':
+        // Every room counts its own ticks.
+        this.lastConfirmed = -Infinity;
         this.events.onJoin(message.playerId);
         break;
       case 'room':

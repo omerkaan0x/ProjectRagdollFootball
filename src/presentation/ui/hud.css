@@ -33,6 +33,17 @@ canvas {
   background: rgb(16 32 54 / 0.72);
   font-size: 28px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hud-time {
+  margin-left: 16px;
+  color: #ffd479;
+  font-size: 18px;
+}
+
+.hud-time[hidden] {
+  display: none;
 }
 
 .hud-banner {

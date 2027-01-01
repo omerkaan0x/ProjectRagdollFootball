@@ -7,7 +7,7 @@
     "dev": "vite",
     "server": "npm run build:server && node --disable-warning=ExperimentalWarning dist-server/main.js",
     "build": "tsc --noEmit && vite build",
-    "build:server": "vite build --ssr src/server/main.ts --outDir dist-server",
+    "build:server": "vite build --ssr --outDir dist-server",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

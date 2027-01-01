@@ -19,12 +19,36 @@ Tarayıcıda çalışan, aktif ragdoll fizikli 3D futbol oyunu. Three.js + Jolt 
 1. İki ayrı terminalde `npm run server` ve `npm run dev` çalıştır.
 2. http://localhost:5173/?online adresini iki ayrı **pencerede** aç ve yan yana koy. Aynı pencerenin arkada
    kalan sekmesini tarayıcı durdurur, oradaki oyuncu yerinde bekler.
-3. İsim yaz, bir pencerede kırmızı, diğerinde sarı takıma katıl, ikisinde de **Hazırım**'a bas.
+3. İsim yaz, bir pencerede sağ üstteki **Oda kur**'a bas ve ayarları seç, diğerinde listedeki odaya **Katıl**. Biri kırmızı,
+   diğeri sarı takıma geçsin. Katılan **Hazırım**'a, odayı kuran **Maçı başlat**'a bassın.
 
-Oyun önce isim sorar, sonra takım menüsünü açar. İki takımda da oyuncu varsa ve odadaki herkes hazırsa maç başlar.
-10 gole ilk ulaşan takım kazanır, herkes menüye döner; takımlar kalır, hazır durumu sıfırlanır. Maç sürerken gelen
-takım seçip hazır verince oyuna girer. Maçta herkesin ismi başının üstünde yazar. **Tab** basılıyken takımlar ve
-pingler görünür, **H** soldaki tuş listesini kapatır ve açar. Oyuncu sayısı ve gol sınırı `src/config/RoomTuning.ts` içinde.
+Oyun önce isim sorar, sonra oda listesini açar. Listede her odanın adı, kuralları, kaç kişi olduğu ve maçın başlayıp başlamadığı
+görünür. **Oda kur** ayrı bir menü açar: oda adı, takım büyüklüğü, kazanmak için gol sayısı ve maç süresi. Seçenekler
+`src/config/RoomTuning.ts` içinde; sunucu bunların dışında bir değer kabul etmez.
+
+Odadaki **Davet linkini kopyala** düğmesi o odanın linkini verir (`?online&oda=KOD`). Linki açan kişi **Odaya katıl** menüsünü
+görür: oda, **Katıl** ve **Diğer odalar**. Kimse kendiliğinden odaya girmez. Sayfayı yenileyen ya da bağlantısı kopan oyuncu da
+aynı menüyle odasına döner. Herkes çıkınca oda 30 saniye sonra kapanır. Aynı anda en fazla 6 oda açıktır; bu sayılar
+`src/config/LobbyTuning.ts` içinde.
+
+Odayı kuran oda sahibidir. Yalnızca oda sahibi:
+
+- **Maçı başlatır.** Düğme, iki takımda da oyuncu varken ve diğer herkes hazır verince açılır.
+- **Oyuncu atar.** Menüde ismin yanındaki **At** ile, maç sırasında sol üstteki **Oyuncular** tablosundan. Atılan oyuncu oda
+  listesine döner ve aynı bağlantıyla o odaya bir daha giremez; sayfayı yenilerse girebilir.
+- **Ayarları değiştirir.** Maçlar arasında, **Ayarlar** ile. Oda içindekilere dar gelecek kadar küçültülemez.
+
+Oda sahibi çıkarsa yerine odada en uzun süredir bulunan oyuncu geçer. Sayfayı yenileyip ya da bağlantısı kopup geri dönen kurucu
+yeniden oda sahibi olur; bunu sekmede saklanan gizli bir anahtar sağlar.
+
+Gol sayısına ilk ulaşan takım kazanır; süre biterse önde olan kazanır, eşitlikte maç berabere biter. Sonra herkes menüye döner;
+takımlar kalır, hazır durumu sıfırlanır. Maç sürerken gelen takım seçip **Maça gir**'e basınca oyuna girer. Maçtan çıkmak için
+Esc'e, sonra sol üstteki **Odadan çık**'a basılır. Maçta herkesin ismi başının üstünde yazar.
+**Tab** basılıyken takımlar ve pingler görünür, **H** soldaki tuş listesini kapatır ve açar.
+
+Her bağlantı önce sunucudaki `Lobby`'ye gelir; `RoomDirectory` odaları açar ve kapatır. Dolu bir 3v3 maç bir iş parçacığının yarıdan
+fazlasını kullandığı için her oda kendi iş parçacığında çalışır (`RoomThread`), odalar birbirini yavaşlatmaz. Bağlantılar ana
+iş parçacığında kalır. Bozulan bir oda yalnızca kendi oyuncularını lobiye döndürür.
 
 Maçın sonucuna yalnızca sunucu karar verir. Tarayıcı tuşları (`PlayerCommand`) gönderir, saniyede 60 kez maçın durumunu
 (`SimulationSnapshot`) alır ve yumuşatarak gösterir. Durum ikili biçimde gider (`SnapshotCodec`, 3v3'te yaklaşık
@@ -33,7 +57,7 @@ Maçın sonucuna yalnızca sunucu karar verir. Tarayıcı tuşları (`PlayerComm
 
 Tarayıcı aldığı durumları bildirir. Bildirimler gecikirse hat dolmuş demektir: `SnapshotPacer` o oyuncuya daha seyrek
 gönderir, hat boşalınca yeniden hızlanır. Sunucunun adımlarını `ExactAlarm` tam zamanında başlatır. Bunun için Windows'tan
-1 ms'lik zamanlayıcı ister; Node.js 26'dan eski sürümlerde bu yoktur, o zaman maç boyunca bir işlemci çekirdeği dolu çalışır.
+1 ms'lik zamanlayıcı ister; Node.js 26'dan eski sürümlerde bu yoktur, o zaman maç süren her oda bir işlemci çekirdeğini dolu tutar.
 
 Kendi oyuncun sunucuyu beklemez: `src/prediction` senin tuşlarını küçük bir yerel sahada hemen uygular. Her tuş
 kaydı numaralıdır; sunucu hangisini işlediğini geri bildirir ve aradaki fark yumuşakça kapanır. Top ayağındayken
@@ -56,7 +80,7 @@ kötü bir bağlantıyı taklit eder. **Tuşa anında tepki** kutusu önden hesa
 
 Maçı açan bilgisayara Node.js LTS ve `cloudflared` gerekir (`winget install --id Cloudflare.cloudflared -e`).
 `tools/host-match.bat` dosyasına çift tıklanınca oyun derlenir, maç açılır ve arkadaşlara gönderilecek link ekrana
-yazılır. Diğerleri yalnızca linki açar, ismini yazar ve takım seçer; modem ayarı gerekmez. Link her açılışta değişir ve bilen herkes girebilir.
+yazılır. Diğerleri yalnızca linki açar, ismini yazar ve oda kurar ya da bir odaya katılır; modem ayarı gerekmez. Link her açılışta değişir ve bilen herkes girebilir.
 
 ## Masaüstü sürümü (exe)
 
@@ -91,11 +115,13 @@ src/
     rules/            Oyuncular arasında olanlar: çarpışma, sıkışma, kayarak müdahale, ayak koyma
     ball/  pitch/
   prediction/         Kendi oyuncunu ve topu tarayıcıda önden hesaplar, sunucuya göre düzeltir
-  room/               Oda bilgisi: oyuncular, takımlar, hazır durumu, maçı başlatma şartı
+  room/               Oda bilgisi: ad, kod, ayarlar, oyuncular, oda sahibi, maçı başlatma şartı
   network/            Tarayıcı ile sunucu arasındaki mesajlar ve bağlantı
     codec/            Maç durumunu küçük ikili biçime çevirir
     transport/        WebSocket hattı, yapay gecikme, veri ölçümü
-  server/             Maç sunucusu: oda ve takımlar, maçın başlaması ve bitmesi, tuşların işlenmesi, yayın
+  server/             Maç sunucusu: bir odadaki takımlar, maçın başlaması ve bitmesi, tuşların işlenmesi, yayın
+    lobby/            Açık odalar ve kimin nerede olduğu; bağlantıyı ve iş parçacıklarını bilmez
+    threads/          Her odayı kendi iş parçacığında çalıştırır
   desktop/            Exe: pencere ve sayfanın dosyaları (Electron)
   presentation/       Three.js görüntüsü, kamera, arayüz. Sadece snapshot okur.
   input/              Klavye ve fare -> PlayerCommand

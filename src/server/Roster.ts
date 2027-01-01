@@ -5,8 +5,7 @@ import type { Team } from '../simulation/Team';
 export class Roster {
   private readonly entries = new Map<string, RoomMember>();
 
-  constructor(private readonly playersPerTeam: number) {}
-
+  /** Whoever has been here for the longest time comes first. */
   get members(): readonly RoomMember[] {
     return [...this.entries.values()];
   }
@@ -16,14 +15,18 @@ export class Roster {
     this.entries.set(id, { id, name: this.distinct(name), team: null, isReady: false, ping: null });
   }
 
+  has(id: string): boolean {
+    return this.entries.has(id);
+  }
+
   leave(id: string): void {
     this.entries.delete(id);
   }
 
   /** A full team takes nobody else. After a change the player has to confirm again. */
-  chooseTeam(id: string, team: Team): void {
+  chooseTeam(id: string, team: Team, playersPerTeam: number): void {
     const others = this.members.filter((member) => member.team === team && member.id !== id);
-    if (others.length < this.playersPerTeam) this.change(id, { team, isReady: false });
+    if (others.length < playersPerTeam) this.change(id, { team, isReady: false });
   }
 
   /** Only players with a team can be ready. */

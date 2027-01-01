@@ -39,6 +39,7 @@ export class Hud implements SnapshotView {
   private playerId: string | null = null;
   private readonly root = document.createElement('div');
   private readonly score: HTMLElement;
+  private readonly time: HTMLElement;
   private readonly banner: HTMLElement;
   private readonly power: HTMLElement;
   private readonly balance: HTMLElement;
@@ -50,7 +51,7 @@ export class Hud implements SnapshotView {
     const { root } = this;
     root.className = 'hud';
     root.innerHTML = `
-      <div class="hud-score" data-part="score"></div>
+      <div class="hud-score"><span data-part="score"></span><span class="hud-time" data-part="time" hidden></span></div>
       <div class="hud-banner" data-part="banner">GOL!</div>
       <div class="hud-mouse" data-part="mouse">Kamerayı çevirmek için sahaya tıkla</div>
       <div class="hud-power"><div data-part="power"></div></div>
@@ -62,6 +63,7 @@ export class Hud implements SnapshotView {
     container.append(root);
     const find = (name: string): HTMLElement => root.querySelector<HTMLElement>(`[data-part="${name}"]`)!;
     this.score = find('score');
+    this.time = find('time');
     this.banner = find('banner');
     this.power = find('power');
     this.balance = find('balance');
@@ -75,6 +77,12 @@ export class Hud implements SnapshotView {
   follow(playerId: string | null): void {
     this.playerId = playerId;
     this.root.hidden = playerId === null;
+  }
+
+  /** What is left of the match, or nothing if it has no time limit. */
+  showTime(text: string): void {
+    this.time.hidden = text === '';
+    setText(this.time, text);
   }
 
   /** The list of keys is in the way once they are known. */

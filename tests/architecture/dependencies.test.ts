@@ -45,6 +45,11 @@ test('the server needs nothing that only exists in a browser', () => {
   expect([...violations('server', isBrowserOnly), ...violations('network', isBrowserOnly)]).toEqual([]);
 });
 
+test('the lobby does not care how players are connected or where their rooms are computed', () => {
+  const isForeign = (target: string) => !/^(server\/(lobby\/|PlayerConnection)|network\/|room\/|config\/|node:crypto$)/.test(target);
+  expect(violations('server/lobby', isForeign)).toEqual([]);
+});
+
 test('the browser gets no server code', () => {
   const isServerOnly = (target: string) => /^(server|desktop|electron|ws|node:)/.test(target);
   const browserFolders = ['app', 'presentation', 'input', 'network'];

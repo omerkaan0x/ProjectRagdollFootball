@@ -62,7 +62,7 @@ await startPage();
 startTunnel((link) =>
   console.log(`
   Arkadaşlarına gönder:  ${link}/?online
-  Sen buradan gir:       http://${PAGE}/?online
+  Sen buradan gir:       http://${PAGE}/?online&davet=${link}
 
   Link açılmazsa birkaç saniye bekleyip yenileyin.
   Bu pencere açık kaldığı sürece maç sürer. Bitirmek için pencereyi kapat.
