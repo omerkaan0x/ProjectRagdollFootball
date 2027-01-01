@@ -20,7 +20,9 @@ const [folder] = await packager({
   platform: 'win32',
   arch: 'x64',
   electronVersion,
-  asar: true,
+  // Steam only downloads the files that have changed, and threads and libraries can only be started from real files.
+  asar: false,
+  prune: false,
   overwrite: true,
 });
 

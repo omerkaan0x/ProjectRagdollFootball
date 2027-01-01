@@ -1,6 +1,6 @@
 # Ragdoll Football
 
-Tarayıcıda çalışan, aktif ragdoll fizikli 3D futbol oyunu. Three.js + Jolt Physics + TypeScript + Vite.
+Tarayıcıda ve Steam üzerinden çalışan, aktif ragdoll fizikli 3D futbol oyunu. Three.js + Jolt Physics + TypeScript + Vite.
 
 ## Komutlar
 
@@ -10,7 +10,7 @@ Tarayıcıda çalışan, aktif ragdoll fizikli 3D futbol oyunu. Three.js + Jolt 
 | `npm run server` | Online maçın sunucusunu başlatır (`npm run dev` de açık olmalı) |
 | `npm test` | Fizik, ağ ve mimari testleri |
 | `npm run build` | Tip kontrolü + yayın sürümü (`dist/`) |
-| `npm run desktop` | Masaüstü sürümünü exe yapmadan, kendi penceresinde açar |
+| `npm run desktop` | Steam sürümünü exe yapmadan, kendi penceresinde açar |
 | `npm run build:desktop` | Tip kontrolü + Windows exe'si ve zip'i (`release/desktop/`) |
 | `npm run assets:character` | `.blend` karakterini oyunun yüklediği `.glb` dosyasına çevirir |
 
@@ -82,14 +82,43 @@ Maçı açan bilgisayara Node.js LTS ve `cloudflared` gerekir (`winget install -
 `tools/host-match.bat` dosyasına çift tıklanınca oyun derlenir, maç açılır ve arkadaşlara gönderilecek link ekrana
 yazılır. Diğerleri yalnızca linki açar, ismini yazar ve oda kurar ya da bir odaya katılır; modem ayarı gerekmez. Link her açılışta değişir ve bilen herkes girebilir.
 
-## Masaüstü sürümü (exe)
+## Steam sürümü (exe)
 
-Oyun Electron ile exe olur. Exe'nin içindeki sayfa web sürümüyle aynı koddur; yalnızca pencereyi açan kısım
-(`src/desktop`) ayrıdır. Sayfa orada `ragdoll://game/` adresinden açılır ve exe içinde olduğunu bu adresten anlar
-(`src/shared/desktopPage.ts`). Exe'de şimdilik yalnızca antrenman modu vardır; maç kurma ve Steam bağlantısı sonraki adımlardır.
+Oyun Electron ile exe olur. Exe'nin içindeki sayfa web sürümüyle aynı koddur, ama iki sürüm **ayrı oynanır**: web oyuncuları
+sunucuya, exe oyuncuları Steam üzerinden doğrudan birbirine bağlanır (P2P). Exe'de sunucu, link veya modem ayarı gerekmez.
 
-`npm run build:desktop` oyunun klasörünü ve arkadaşlara gönderilecek zip'i `release/desktop/` içine koyar. Zip
-açılır ve `Ragdoll Football.exe` çalıştırılır, kurulum gerekmez. Exe imzasız olduğu için Windows ilk açılışta uyarabilir.
+### Arkadaşlarla oynama
+
+1. `npm run build:desktop` oyunun klasörünü ve arkadaşlara gönderilecek zip'i `release/desktop/` içine koyar. Herkes **aynı
+   zip'i** açar ve `Ragdoll Football.exe` çalıştırır; kurulum gerekmez. Exe imzasız olduğu için Windows ilk açılışta uyarabilir.
+2. Herkesin Steam'i açık olur ve oynayanlar Steam'de arkadaş olur.
+3. Biri **Online oyna** > **Oda kur** > **Arkadaş davet et** yolunu izler. Arkadaşları oyunda **Online oyna** ekranındaysa davet
+   orada çıkar; davet beklemeden listedeki odaya da girebilirler.
+
+Maç, odayı kuranın bilgisayarında çalışır. O çıkarsa oda herkes için kapanır; bu yüzden odayı interneti ve bilgisayarı en iyi
+olan kurmalıdır. Farklı sürümler aynı odaya giremez: oda, derlenen dosyaların özetini (`build.txt`) taşır.
+
+Oyunun henüz kendi Steam numarası yoktur, Valve'ın herkese açık deneme numarasını (480) kullanır. Bu yüzden Steam'de **Spacewar**
+oynuyor görünürsün ve Steam oyunu kendisi başlatamaz: Steam sohbetinden davet kabul edilecekse oyun önce açılmış olmalıdır.
+Kendi numaramız olunca yalnızca `src/desktop/steam/appId.ts` değişir.
+
+### Nasıl çalışır
+
+```
+sayfa  <- DesktopBridge ->  PeerLobby  ->  HostedRoom (maç bu bilgisayarda)  ->  GuestDesk  <- Steam ->  GuestLine (arkadaş)
+                                       ->  JoinedRoom (maç arkadaşta)        ->  GuestLine  <- Steam ->  GuestDesk (arkadaş)
+```
+
+- `PeerLobby` sayfayla, maç sunucusundaki `Lobby` ile aynı dili konuşur. Sayfa bu yüzden web sürümüyle aynıdır; farklar
+  `src/app/platform` içindedir. Odayı kuranda web sunucusunun `Lobby` ve `RoomThread` kodu çalışır, yani sonuca yine tek bilgisayar
+  karar verir.
+- Her oda bir Steam lobisidir; lobinin bilgileri (`RoomAdvert`) oda listesini oluşturur. Oda sahibi yalnızca o lobideki
+  oyuncuları dinler. Atılan oyuncu aynı Steam hesabıyla o odaya dönemez.
+- Mesajlar Steam Networking Messages ile gider: Steam iki ev arasındaki en kısa yolu bulur, bulamazsa kendi ağından geçirir.
+  Yazılar kesin ulaşır, maçın görüntüleri (`SimulationSnapshot`) kaybolabilir ve hiçbir şeyi bekletmez.
+- Steam'i yalnızca `src/desktop/steam` bilir ve Valve'ın `steam_api64.dll` dosyasını `koffi` ile çağırır. Dosya
+  `steamworks.js` paketinden gelir, paketin kendisi kullanılmaz. Gerisi `Platform` arayüzünü görür; testler onun yerine
+  `FakePeers` koyar. Süreler `src/config/PeerTuning.ts` içinde.
 
 ## Klasörler
 
@@ -122,7 +151,13 @@ src/
   server/             Maç sunucusu: bir odadaki takımlar, maçın başlaması ve bitmesi, tuşların işlenmesi, yayın
     lobby/            Açık odalar ve kimin nerede olduğu; bağlantıyı ve iş parçacıklarını bilmez
     threads/          Her odayı kendi iş parçacığında çalıştırır
-  desktop/            Exe: pencere ve sayfanın dosyaları (Electron)
+  desktop/            Exe (Electron): pencere ve arkadaşlarla P2P maç
+    page/             Pencere, sayfanın dosyaları ve sayfa ile program arasındaki köprü
+    rooms/            Oda kurma, arkadaşların odalarını bulma ve katılma
+    peer/             İki bilgisayar arasındaki hattın iki ucu
+    platform/         Steam'den beklenenler, arayüz olarak
+    steam/            Bunların Steam ile yapılmış hali
+    native/           Windows'tan istenen zamanlayıcı
   presentation/       Three.js görüntüsü, kamera, arayüz. Sadece snapshot okur.
   input/              Klavye ve fare -> PlayerCommand
   app/                Giriş noktası; tek oyunculu (startPractice) ve online (startOnline) mod
@@ -187,7 +222,7 @@ onu tam ekran izni için saymaz. Esc ikisini de bırakır, oynamaya devam edince
   bir kural = yeni `MatchRule`. Yeni vuruş = yeni `StrikeTechnique` + `StrikeMotion`. Yeni çalım = yeni `Skill` + `SkillMotion`.
   Yeni oyuncu kaynağı (bot, ağ) = yeni `InputSource`. Mevcut sınıflar değişmez.
 - **Bağımlılık yönü:** `app -> presentation / input / network / prediction -> simulation -> config / shared` ve
-  `server -> network -> room -> simulation`. Tarayıcı kodu sunucuyu, sunucu da görüntü kodunu bilmez. Electron'u yalnızca `desktop` bilir.
+  `server -> network -> room -> simulation`. Tarayıcı kodu sunucuyu, sunucu da görüntü kodunu bilmez. Electron'u yalnızca `desktop`, Steam'i yalnızca `desktop/steam` bilir.
   `tests/architecture` bu yönü denetler.
 - **Güvenlik:** Oyunculardan gelen her mesaj `parseClientMessage` içinde denetlenir; simülasyona ham veri girmez.
 - **Sabit adım:** Simülasyon 60 tick çalışır, girdisi `PlayerCommand`, çıktısı `SimulationSnapshot`.

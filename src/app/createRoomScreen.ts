@@ -1,6 +1,7 @@
 import type { RoomTuning } from '../config/RoomTuning';
 import type { MatchConnection } from '../network/MatchConnection';
 import { CornerButton } from '../presentation/ui/CornerButton';
+import type { Invitation } from '../presentation/ui/room/Invitation';
 import { Scoreboard } from '../presentation/ui/room/Scoreboard';
 import { TeamMenu } from '../presentation/ui/room/TeamMenu';
 import { SettingsDialog } from '../presentation/ui/settings/SettingsDialog';
@@ -8,8 +9,8 @@ import { RoomScreen, type RoomScreenParts } from './RoomScreen';
 
 export interface RoomScreenSetup extends Pick<RoomScreenParts, 'screen' | 'view' | 'input'> {
   readonly tuning: RoomTuning;
-  /** The link that brings others into the room. */
-  readonly invitation: () => string;
+  /** Brings others into the room. */
+  readonly invitation: Invitation;
   readonly onLeave: () => void;
   /** Exists as soon as the player can click on anything. */
   readonly server: () => MatchConnection;

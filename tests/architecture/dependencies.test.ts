@@ -51,16 +51,24 @@ test('the lobby does not care how players are connected or where their rooms are
 });
 
 test('the browser gets no server code', () => {
-  const isServerOnly = (target: string) => /^(server|desktop|electron|ws|node:)/.test(target);
+  const isServerOnly = (target: string) => /^(server|desktop|electron|koffi|ws|node:)/.test(target);
   const browserFolders = ['app', 'presentation', 'input', 'network'];
   expect(browserFolders.flatMap((folder) => violations(folder, isServerOnly))).toEqual([]);
 });
 
 test('only the exe knows Electron, and it has no game code of its own', () => {
-  const isDesktopOnly = (target: string) => /^(desktop|electron)/.test(target);
+  const isDesktopOnly = (target: string) => /^(desktop|electron|koffi)/.test(target);
   expect(['server', 'room', 'prediction', 'simulation'].flatMap((folder) => violations(folder, isDesktopOnly))).toEqual([]);
-  const isForeign = (target: string) => !/^(electron$|node:|(desktop|server|network|config|shared)\/)/.test(target);
+  const isForeign = (target: string) => !/^(electron$|koffi$|node:|(desktop|server|network|room|config|shared)\/)/.test(target);
   expect(violations('desktop', isForeign)).toEqual([]);
+});
+
+test('only the Steam adapter knows Steam, and the rooms work without Electron', () => {
+  const steam = [...violations('desktop/rooms', (target) => !/^(desktop\/(rooms|peer|platform)|server|network|room|config|shared)\//.test(target))];
+  const peer = violations('desktop/peer', (target) => !/^(desktop\/(peer|platform)|server|network|config)\//.test(target));
+  expect([...steam, ...peer]).toEqual([]);
+  const offenders = violations('desktop', (target) => target === 'koffi' || target.startsWith('desktop/steam/'));
+  expect(offenders.filter((line) => !/^desktop.(steam|native|main\.ts)/.test(line))).toEqual([]);
 });
 
 test('shared code and config depend on nothing above them', () => {

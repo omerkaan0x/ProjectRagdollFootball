@@ -40,8 +40,14 @@ export type ClientMessage = LobbyMessage | RoomMessage;
 
 /** Why a room sends a client away. */
 export type DismissalReason = 'full' | 'kicked';
+/**
+ * Only without a server of our own, when the room is on the computer of a friend. `lost`: the connection has failed.
+ * `unreachable`: there never was one. `otherVersion`: the friend plays another version of the game. `offline`: a new room
+ * cannot be seen by anybody.
+ */
+export type PeerRefusalReason = 'lost' | 'unreachable' | 'otherVersion' | 'offline';
 /** `closed`: there is no such room, or not any more. */
-export type RefusalReason = DismissalReason | 'closed' | 'tooManyRooms';
+export type RefusalReason = DismissalReason | 'closed' | 'tooManyRooms' | PeerRefusalReason;
 
 export type ServerMessage =
   /** All rooms. Comes after connecting, after leaving a room and with every change, but only to those without a room. */

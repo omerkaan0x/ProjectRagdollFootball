@@ -1,23 +1,20 @@
-import { app, Menu } from 'electron';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { openGameWindow } from './openGameWindow';
-import { allowPageScheme, servePage } from './servePage';
+import { startDesktop } from './startDesktop';
+import { lobbyFromArguments, STEAM_APP_ID } from './steam/appId';
+import { SteamPlatform } from './steam/SteamPlatform';
 
-/** Next to the folder of this file, see tools/build-desktop.mjs. */
-const PAGE_FOLDER = join(import.meta.dirname, '..', 'page');
+/** What tools/build-desktop.mjs puts together. This file is in the folder "program". */
+const root = join(import.meta.dirname, '..');
 
-const start = async (): Promise<void> => {
-  await app.whenReady();
-  servePage(PAGE_FOLDER);
-  await openGameWindow();
-};
-
-allowPageScheme();
-// Without the menu its shortcuts are gone as well: Ctrl + W would close the window in the middle of a match.
-Menu.setApplicationMenu(null);
-app.on('window-all-closed', () => app.quit());
-// Not awaited: Electron only becomes ready once this file has run to its end.
-start().catch((error: unknown) => {
-  console.error(error);
-  app.exit(1);
+startDesktop({
+  openPlatform: (onClosed) =>
+    SteamPlatform.open({ file: join(root, 'native', 'steam_api64.dll'), appId: STEAM_APP_ID }, onClosed),
+  firstLobby: lobbyFromArguments(process.argv),
+  build: readFileSync(join(root, 'build.txt'), 'utf8').trim(),
+  files: {
+    page: join(root, 'page'),
+    preload: join(root, 'preload', 'preload.cjs'),
+    roomWorker: new URL('./roomWorker.js', import.meta.url),
+  },
 });

@@ -14,7 +14,7 @@ const room = (code: string, players = 1): RoomSummary => ({
 const createScreen = (invitation: string | null = null) => {
   const parts = {
     lobbyMenu: { isVisible: false, update: vi.fn(), say: vi.fn() },
-    joinMenu: { isVisible: false, update: vi.fn() },
+    joinMenu: { isVisible: false, update: vi.fn(), say: vi.fn() },
     dialog: { open: vi.fn(), close: vi.fn() },
     address: { room: invitation },
   };
@@ -122,4 +122,31 @@ test('the player learns why a room did not let them in', () => {
   expect(lobbyMenu.say).toHaveBeenLastCalledWith('Bu oda az önce doldu.');
   lobby.refuse('tooManyRooms');
   expect(lobbyMenu.say).toHaveBeenLastCalledWith(expect.stringContaining('daha fazla oda açılamıyor'));
+});
+
+test('a player who is invited while looking at the rooms is asked about that one', () => {
+  const { lobby, joinMenu, address, visible } = createScreen();
+  lobby.update([room('AAAA'), room('BBBB')]);
+  lobby.propose('BBBB');
+  expect(visible()).toEqual(['joinMenu']);
+  expect(joinMenu.update).toHaveBeenLastCalledWith(room('BBBB'));
+  expect(address.room).toBe('BBBB');
+});
+
+test('an invitation can arrive before the room is in the list', () => {
+  const { lobby, visible } = createScreen();
+  lobby.propose('AAAA');
+  expect(visible()).toEqual([]);
+  lobby.update([room('AAAA')]);
+  expect(visible()).toEqual(['joinMenu']);
+});
+
+test('who has asked to get in sees that it can take a moment, until there is an answer', () => {
+  const { lobby, lobbyMenu, joinMenu } = createScreen('AAAA');
+  lobby.update([room('AAAA')]);
+  lobby.wait();
+  expect(joinMenu.say).toHaveBeenLastCalledWith('Odaya giriliyor…');
+  lobby.refuse('unreachable');
+  expect(joinMenu.say).toHaveBeenLastCalledWith('');
+  expect(lobbyMenu.say).toHaveBeenLastCalledWith('Oda sahibinin bilgisayarına ulaşılamadı. Biraz sonra yeniden dene.');
 });

@@ -8,7 +8,6 @@ import { watchHeldKey } from '../input/watchHeldKey';
 import { SnapshotCodec } from '../network/codec/SnapshotCodec';
 import { MatchConnection } from '../network/MatchConnection';
 import { createNetworkConditions } from '../network/transport/NetworkConditions';
-import { openWebSocket } from '../network/transport/openWebSocket';
 import { TrafficMeter } from '../network/transport/TrafficMeter';
 import { withLag } from '../network/transport/withLag';
 import { createMatchPrediction } from '../prediction/createMatchPrediction';
@@ -23,21 +22,21 @@ import { GameLoop } from './GameLoop';
 import { GameScreen } from './GameScreen';
 import { NetworkMonitor } from './NetworkMonitor';
 import { OnlineView } from './OnlineView';
+import type { OnlinePlatform } from './platform/OnlinePlatform';
 import { rememberName, rememberedName } from './playerNameStore';
 import { RoomAddress } from './RoomAddress';
 import { rememberRoomKey } from './roomKeyStore';
 
-const UNREACHABLE = 'Sunucuya ulaşılamıyor, yeniden deneniyor. Sunucuyu "npm run server" başlatır.';
-
 /** Multiplayer mode: the server runs the match, the browser sends input and only predicts the own player. */
-export const startOnline = async (container: HTMLElement): Promise<void> => {
+export const startOnline = async (container: HTMLElement, platform: OnlinePlatform): Promise<void> => {
   const config = createGameConfig();
   const network = createNetworkTuning();
   const tickTime = 1 / config.physics.tickRate;
   const predictionTuning = createPredictionTuning();
+  const suggestion = rememberedName() || (await platform.suggestName());
   // The game loads while the player is typing.
   const [name, screen, prediction] = await Promise.all([
-    askName(container, rememberedName()),
+    askName(container, suggestion),
     GameScreen.create(container, config, [['Tab', 'Oyuncular ve ping']]),
     createMatchPrediction(config, predictionTuning),
   ]);
@@ -53,22 +52,24 @@ export const startOnline = async (container: HTMLElement): Promise<void> => {
   const tuning = createRoomTuning();
   const address = new RoomAddress(window);
   const server = (): MatchConnection => connection;
-  const lobby = createLobbyScreen(container, { playerName: name, tuning, address, server });
+  const lobby = createLobbyScreen(container, { playerName: name, tuning, texts: platform.texts, address, server });
   const room = createRoomScreen(container, {
     screen,
     view,
     input,
     tuning,
-    invitation: () => address.invitation,
+    invitation: platform.createInvitation(container, address),
     onLeave: () => lobby.forget(),
     server,
   });
   watchHeldKey('Tab', () => room.isPlaying, (isHeld) => room.holdTable(isHeld));
 
+  platform.onInvitation((code) => lobby.propose(code));
+
   notice.show('Sunucuya bağlanılıyor…');
-  const openTransport = traffic.attachTo(withLag(openWebSocket, conditions));
+  const openTransport = traffic.attachTo(withLag(platform.openTransport, conditions));
   const codec = new SnapshotCodec(footballerSkeleton);
-  const connection = new MatchConnection(matchUrl(network.path), openTransport, codec, network, {
+  const connection = new MatchConnection(platform.serverUrl, openTransport, codec, network, {
     onRooms: (rooms) => {
       notice.show('');
       room.leave();
@@ -91,7 +92,7 @@ export const startOnline = async (container: HTMLElement): Promise<void> => {
     onDisconnect: () => {
       room.leave();
       lobby.hide();
-      notice.show(UNREACHABLE);
+      notice.show(platform.texts.unreachable);
     },
     onPong: monitor?.reportPing,
   });
@@ -112,7 +113,3 @@ export const startOnline = async (container: HTMLElement): Promise<void> => {
 };
 
 const seconds = (): number => performance.now() / 1000;
-
-/** The match has the same address as the page; the web server passes it on. */
-const matchUrl = (path: string): string =>
-  `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${path}`;

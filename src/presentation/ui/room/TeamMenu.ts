@@ -3,7 +3,7 @@ import { TEAMS, type Team } from '../../../simulation/Team';
 import { createButton } from '../createButton';
 import { createElement } from '../createElement';
 import { rulesText } from '../settings/settingsTexts';
-import { createInviteButton } from './createInviteButton';
+import type { Invitation } from './Invitation';
 import { createPlayerList, type PlayerEntry } from './PlayerRow';
 import { TeamColumn } from './TeamColumn';
 import { readinessOf, statusOf, titleOf } from './roomTexts';
@@ -12,8 +12,8 @@ import './room.css';
 export interface TeamMenuActions {
   readonly chooseTeam: (team: Team) => void;
   readonly setReady: (isReady: boolean) => void;
-  /** The link that brings others into the room. */
-  readonly invitation: () => string;
+  /** Brings others into the room. */
+  readonly invitation: Invitation;
   readonly leave: () => void;
   /** This and the next two: only offered to the host. */
   readonly startMatch: () => void;
@@ -36,7 +36,10 @@ export class TeamMenu {
   private readonly overlay: HTMLElement;
   private isReady = false;
 
-  constructor(container: HTMLElement, actions: TeamMenuActions) {
+  constructor(
+    container: HTMLElement,
+    private readonly actions: TeamMenuActions,
+  ) {
     const { kick } = actions;
     this.columns = TEAMS.map((team) => new TeamColumn(team, { join: () => actions.chooseTeam(team), kick }));
     this.undecided = createPlayerList(kick);
@@ -52,7 +55,7 @@ export class TeamMenu {
         'div',
         'room-head',
         this.name,
-        createInviteButton(actions.invitation),
+        actions.invitation.element,
         this.settingsButton,
         createButton('room-button', 'Odadan çık', actions.leave),
       ),
@@ -69,6 +72,7 @@ export class TeamMenu {
 
   set isVisible(isVisible: boolean) {
     this.overlay.hidden = !isVisible;
+    if (!isVisible) this.actions.invitation.close();
   }
 
   update(room: RoomState, own: RoomMember): void {

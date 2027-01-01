@@ -14,6 +14,9 @@ export interface LobbyScreenParts {
   readonly address: RoomAddress;
 }
 
+/** Getting into a room on the computer of a friend can take a few seconds. */
+const WAITING = 'Odaya giriliyor…';
+
 /**
  * What a player without a room sees: the one in the address of the page, to join it or not, or else all of them.
  * Nobody gets into a room without having asked for it.
@@ -30,8 +33,21 @@ export class LobbyScreen {
     this.show();
   }
 
+  /** Somebody else wants the player to join this room. */
+  propose(code: string): void {
+    this.say('');
+    this.parts.address.room = code;
+    if (this.proposed) this.show();
+  }
+
+  /** The player has asked to get into a room. */
+  wait(): void {
+    this.say(WAITING);
+  }
+
   /** The player has to look for another room. */
   refuse(reason: RefusalReason): void {
+    this.say('');
     // Whether the room in the address is full can be seen in its menu, and it may have a place soon.
     if (reason === 'full' && this.proposed) return;
     this.giveUp(reason);
@@ -40,14 +56,14 @@ export class LobbyScreen {
 
   enter(code: string): void {
     this.parts.address.room = code;
-    this.parts.lobbyMenu.say('');
+    this.say('');
     this.hide();
   }
 
   /** The player does not want to get into the room in the address, or not any more. */
   forget(): void {
     this.parts.address.room = null;
-    this.parts.lobbyMenu.say('');
+    this.say('');
   }
 
   showAllRooms(): void {
@@ -63,6 +79,11 @@ export class LobbyScreen {
 
   private get proposed(): RoomSummary | undefined {
     return this.rooms.find(({ code }) => code === this.parts.address.room);
+  }
+
+  private say(text: string): void {
+    this.parts.lobbyMenu.say(text);
+    this.parts.joinMenu.say(text);
   }
 
   private giveUp(reason: RefusalReason): void {

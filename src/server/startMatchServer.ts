@@ -1,25 +1,12 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { GameConfig } from '../config/GameConfig';
-import type { LobbyTuning } from '../config/LobbyTuning';
-import type { NetworkTuning } from '../config/NetworkTuning';
 import { acceptPlayers } from './acceptPlayers';
 import { dropSilentClients } from './dropSilentClients';
-import { Lobby } from './lobby/Lobby';
-import type { OpenRoom } from './lobby/RunningRoom';
-import { RoomThread } from './threads/RoomThread';
+import { openLobby, type RoomPlace, type ServerSettings } from './openLobby';
 import { shortenWakeInterval } from './wakeInterval';
 
-export interface ServerSettings {
-  readonly game: GameConfig;
-  readonly network: NetworkTuning;
-  readonly lobby: LobbyTuning;
-}
-
-export interface ServerPlace {
+export interface ServerPlace extends Pick<RoomPlace, 'roomWorker'> {
   readonly host: string;
-  /** Where the build has put `roomWorker`. */
-  readonly roomWorker: URL;
 }
 
 export interface MatchServer {
@@ -27,15 +14,13 @@ export interface MatchServer {
   stop(): Promise<void>;
 }
 
-/** Composition root of the server: one lobby for everybody who connects, and a thread for every room they open. */
+/** Composition root of the server: one lobby, which everybody reaches through a WebSocket. */
 export const startMatchServer = async (
-  { game, network, lobby: tuning }: ServerSettings,
+  settings: ServerSettings,
   { host, roomWorker }: ServerPlace,
 ): Promise<MatchServer> => {
-  const wakeInterval = shortenWakeInterval();
-  const openRoom: OpenRoom = (settings, events) =>
-    new RoomThread(roomWorker, { game, network, settings, wakeInterval }, events);
-  const lobby = new Lobby(openRoom, tuning);
+  const { network } = settings;
+  const lobby = openLobby(settings, { roomWorker, wakeInterval: shortenWakeInterval() });
   const http = createServer((_request, response) => response.end('Ragdoll Football'));
   const sockets = acceptPlayers(http, network.path, lobby);
   dropSilentClients(sockets, network.silenceLimit);

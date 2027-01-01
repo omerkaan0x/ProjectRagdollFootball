@@ -1,0 +1,13 @@
+/* Always the same size, no matter how many friends are online. */
+.friends-list {
+  height: min(320px, calc(100vh - 220px));
+  /* Space for the outline of a button that has the keyboard. */
+  margin: 0 -5px;
+  padding: 5px;
+  overflow: auto;
+}
+
+.friends-hint {
+  margin: 0;
+  color: #b9c7d9;
+}

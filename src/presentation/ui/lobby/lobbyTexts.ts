@@ -6,6 +6,10 @@ const REFUSALS: Readonly<Record<RefusalReason, string>> = {
   closed: 'Bu oda kapanmış.',
   kicked: 'Oda sahibi seni bu odadan çıkardı.',
   tooManyRooms: 'Şu an daha fazla oda açılamıyor. Açık bir odaya katıl ya da biraz sonra yeniden dene.',
+  lost: 'Oda sahibiyle bağlantı koptu.',
+  unreachable: 'Oda sahibinin bilgisayarına ulaşılamadı. Biraz sonra yeniden dene.',
+  otherVersion: 'Bu oda oyunun başka bir sürümüyle kurulmuş. Hepiniz aynı sürümü açmalısınız.',
+  offline: 'Steam oda açamadı. İnternet bağlantını kontrol edip yeniden dene.',
 };
 
 export const refusalText = (reason: RefusalReason): string => REFUSALS[reason];
