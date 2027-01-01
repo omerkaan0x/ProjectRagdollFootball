@@ -56,6 +56,13 @@ test.each(Object.keys(STATES) as CharacterStateName[])('keeps the state "%s"', a
   expect(codec.decode(codec.encode({ ...snapshot, characters })).characters[0]!.state).toBe(state);
 });
 
+test('a kick-off can be told from the one before', async () => {
+  const match = await createMatch(createGameConfig());
+  onTestFinished(() => match.dispose());
+  const told = [1, 2, 255, 256].map((kickOffs) => codec.decode(codec.encode({ ...match.snapshot(), kickOffs })).kickOffs);
+  expect(told).toEqual([1, 2, 255, 0]);
+});
+
 test('a decoded match looks the same as the original', async () => {
   const states = new Set<string>();
   let worstAngle = 0;
@@ -64,7 +71,8 @@ test('a decoded match looks the same as the original', async () => {
   await playWildMatch((original) => {
     const decoded = codec.decode(codec.encode(original));
     const { characters, ball, ...rest } = decoded;
-    expect(rest).toEqual({ tick: original.tick, score: original.score, celebrating: original.celebrating });
+    const { tick, score, celebrating, kickOffs } = original;
+    expect(rest).toEqual({ tick, score, celebrating, kickOffs });
     expect(distance(ball.position, original.ball.position)).toBeLessThan(0.002);
     expect(distance(ball.velocity, original.ball.velocity)).toBeLessThan(0.02);
     expect(distance(ball.spin, original.ball.spin)).toBeLessThan(0.02);

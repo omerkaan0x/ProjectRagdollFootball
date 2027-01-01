@@ -34,6 +34,7 @@ export class GameScreen {
   private readonly camera: CameraRig;
   private playerId: string | null = null;
   private isFacingPlayerWay = false;
+  private kickOffs = 0;
 
   private constructor(
     private readonly stage: Stage,
@@ -114,7 +115,10 @@ export class GameScreen {
     this.stage.render();
   }
 
-  private moveCamera({ characters }: SimulationSnapshot, frameTime: number): void {
+  /** At a kick-off the camera goes with the player at once instead of flying across the pitch. */
+  private moveCamera({ characters, kickOffs }: SimulationSnapshot, frameTime: number): void {
+    if (kickOffs !== this.kickOffs) this.isFacingPlayerWay = false;
+    this.kickOffs = kickOffs;
     const player = characters.find(({ id }) => id === this.playerId);
     if (!player) return;
     if (!this.isFacingPlayerWay) this.camera.lookAlong(player.heading);

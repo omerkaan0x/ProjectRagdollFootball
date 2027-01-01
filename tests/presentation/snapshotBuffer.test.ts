@@ -67,6 +67,15 @@ test('players may join and leave between two snapshots', () => {
   expect(shown.characters[1]!.parts[0]!.position.x).toBe(9);
 });
 
+test('at a kick-off nobody glides to their place, however close it is', () => {
+  const buffer = createBuffer();
+  buffer.push(snapshotAt(0, 1, [characterAt('player', 1)]), 0);
+  buffer.push({ ...snapshotAt(2, 0, [characterAt('player', 0)]), kickOffs: 1 }, 2 * TICK);
+  const shown = buffer.sample(DELAY + TICK)!;
+  expect(shown.ball.position.x).toBe(0);
+  expect(shown.characters[0]!.parts[0]!.position.x).toBe(0);
+});
+
 test('a ball that is put back to the centre does not fly there', () => {
   const buffer = createBuffer();
   buffer.push(snapshotAt(0, 20), 0);

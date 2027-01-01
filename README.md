@@ -42,7 +42,8 @@ Oda sahibi çıkarsa yerine odada en uzun süredir bulunan oyuncu geçer. Sayfay
 yeniden oda sahibi olur; bunu sekmede saklanan gizli bir anahtar sağlar.
 
 Gol sayısına ilk ulaşan takım kazanır; süre biterse önde olan kazanır, eşitlikte maç berabere biter. Sonra herkes menüye döner;
-takımlar kalır, hazır durumu sıfırlanır. Maç sürerken gelen takım seçip **Maça gir**'e basınca oyuna girer. Maçtan çıkmak için
+takımlar kalır, hazır durumu sıfırlanır. Her golden sonra kutlama bitince herkes kendi yarı sahasındaki yerine, top da ortaya döner
+(yerler `src/simulation/pitch/startingPlace.ts` içinde). Maç sürerken gelen takım seçip **Maça gir**'e basınca oyuna girer. Maçtan çıkmak için
 Esc'e, sonra sol üstteki **Odadan çık**'a basılır. Maçta herkesin ismi başının üstünde yazar.
 **Tab** basılıyken takımlar ve pingler görünür, **H** soldaki tuş listesini kapatır ve açar.
 

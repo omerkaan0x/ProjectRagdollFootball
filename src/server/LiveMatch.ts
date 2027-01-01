@@ -1,10 +1,10 @@
 import { encodeUpdate } from '../network/codec/matchUpdate';
 import type { SnapshotCodec } from '../network/codec/SnapshotCodec';
 import type { MatchSimulation } from '../simulation/MatchSimulation';
+import { startingPlace } from '../simulation/pitch/startingPlace';
 import type { PlayerCommand } from '../simulation/PlayerCommand';
 import type { Score, Team } from '../simulation/Team';
 import { CommandQueue } from './CommandQueue';
-import { startingPlace } from './startingPlace';
 import type { StrikeReferee } from './StrikeReferee';
 
 /** The players on the pitch: feeds their input to the simulation and puts its state into messages. */
@@ -32,7 +32,7 @@ export class LiveMatch {
 
   enter(id: string, team: Team): void {
     const occupied = this.match.characters.map(({ ragdoll }) => ragdoll.part('pelvis').position());
-    this.match.addCharacter({ id, team, ...startingPlace(team, occupied) });
+    this.match.addCharacter({ id, team, ...startingPlace({ id, team }, occupied) });
     this.players.set(id, new CommandQueue(this.maxTicksWithoutInput));
   }
 

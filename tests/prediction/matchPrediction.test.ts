@@ -323,3 +323,45 @@ test('with the prediction switched off, everything comes from the server', async
   expect(distance(placeOf(client.player), placeOf(session.onServer(client)))).toBeLessThan(0.02);
   expect(distance(ballOf(client), session.match.ball.body.position())).toBeLessThan(0.02);
 });
+
+test('at a kick-off everything on the screen changes places in the same frame', async () => {
+  const session = await open({ players: 2 });
+  const [client] = session.clients as [OnlineClient];
+  session.run(1.5, [{ move: LEFT, sprint: true }]);
+  session.match.ball.placeAt(vec3(0, 0.3, 18));
+  session.match.ball.body.setVelocity(vec3(0, 0, 15), ZERO);
+  const before = client.screen!.kickOffs;
+  let previous = client.screen!;
+  let longestStep = 0;
+  let after: typeof previous | null = null;
+  session.run(4, [{ move: vec3(0, 0, -1) }], () => {
+    const screen = client.screen!;
+    const step = distance(placeOf(client.player), placeOf(previous.characters.find(({ id }) => id === client.id)!));
+    if (screen.kickOffs === previous.kickOffs) longestStep = Math.max(longestStep, step);
+    else after = screen;
+    previous = screen;
+  });
+  expect(after!.kickOffs).toBe(before + 1);
+  const [own, other] = after!.characters;
+  expect(distance(placeOf(own!), vec3(0, 0, -4))).toBeLessThan(0.3);
+  expect(distance(placeOf(other!), vec3(0, 0, 4))).toBeLessThan(0.3);
+  expect(length(horizontal(after!.ball.position))).toBeLessThan(0.3);
+  // Nobody glides to their place, neither before nor after.
+  expect(longestStep).toBeLessThan(0.25);
+});
+
+test('soon after a kick-off the player reacts at once again', async () => {
+  const session = await open();
+  const [client] = session.clients as [OnlineClient];
+  session.run(1, [{ move: LEFT }]);
+  session.match.ball.placeAt(vec3(0, 0.3, 18));
+  session.match.ball.body.setVelocity(vec3(0, 0, 15), ZERO);
+  const { kickOffs } = client.screen!;
+  for (let i = 0; i < 300 && client.screen!.kickOffs === kickOffs; i++) session.run(1 / 60);
+  session.run(1);
+  const start = placeOf(client.player);
+  const reaction = timeUntil(session, { move: LEFT }, () => distance(placeOf(client.player), start) > 0.05);
+  expect(reaction).toBeLessThan(0.14);
+  session.run(1.5);
+  expect(distance(placeOf(client.player), placeOf(session.onServer(client)))).toBeLessThan(0.1);
+});

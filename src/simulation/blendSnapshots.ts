@@ -5,14 +5,17 @@ import type { CharacterSnapshot, SimulationSnapshot } from './SimulationSnapshot
 const TELEPORT_DISTANCE = 3;
 
 /** The match at a moment between two snapshots. `t` runs from 0 (`from`) to 1 (`to`). */
-export const blendSnapshots = (from: SimulationSnapshot, to: SimulationSnapshot, t: number): SimulationSnapshot => ({
-  ...to,
-  ball: { ...to.ball, ...blendTransforms(from.ball, to.ball, t) },
-  characters: to.characters.map((character) => {
-    const before = from.characters.find(({ id }) => id === character.id);
-    return before ? blendCharacters(before, character, t) : character;
-  }),
-});
+export const blendSnapshots = (from: SimulationSnapshot, to: SimulationSnapshot, t: number): SimulationSnapshot => {
+  if (from.kickOffs !== to.kickOffs) return to;
+  return {
+    ...to,
+    ball: { ...to.ball, ...blendTransforms(from.ball, to.ball, t) },
+    characters: to.characters.map((character) => {
+      const before = from.characters.find(({ id }) => id === character.id);
+      return before ? blendCharacters(before, character, t) : character;
+    }),
+  };
+};
 
 export const blendCharacters = (from: CharacterSnapshot, to: CharacterSnapshot, t: number): CharacterSnapshot => ({
   ...to,

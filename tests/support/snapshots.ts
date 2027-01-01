@@ -17,4 +17,5 @@ export const snapshotAt = (tick: number, x: number, characters: readonly Charact
   ball: { position: vec3(x, 0, 0), rotation: IDENTITY, velocity: ZERO, spin: ZERO },
   score: { home: 0, away: 0 },
   celebrating: null,
+  kickOffs: 0,
 });

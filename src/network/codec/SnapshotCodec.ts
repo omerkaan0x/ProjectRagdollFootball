@@ -1,6 +1,6 @@
-import { add, rotate, sub, type Quat, type Transform, type Vec3 } from '../../shared/math';
 import type { CharacterStateName } from '../../simulation/character/states/CharacterState';
-import { PART_NAMES, type PartName, type SkeletonDefinition } from '../../simulation/ragdoll/SkeletonDefinition';
+import { assembleBody } from '../../simulation/ragdoll/assembleBody';
+import type { SkeletonDefinition } from '../../simulation/ragdoll/SkeletonDefinition';
 import type { CharacterSnapshot, SimulationSnapshot } from '../../simulation/SimulationSnapshot';
 import { TEAMS, type Team } from '../../simulation/Team';
 import { ByteReader } from './ByteReader';
@@ -19,7 +19,7 @@ import {
 } from './quantize';
 
 /** Raise this with every change of the format. */
-const FORMAT_VERSION = 4;
+const FORMAT_VERSION = 5;
 
 const STATE_CODES: Readonly<Record<CharacterStateName, number>> = {
   balanced: 0,
@@ -39,13 +39,15 @@ const NOBODY = 255;
 export class SnapshotCodec {
   constructor(private readonly skeleton: SkeletonDefinition) {}
 
-  encode({ tick, characters, ball, score, celebrating }: SimulationSnapshot): Uint8Array<ArrayBuffer> {
+  encode({ tick, characters, ball, score, celebrating, kickOffs }: SimulationSnapshot): Uint8Array<ArrayBuffer> {
     const writer = new ByteWriter();
     writer.uint8(FORMAT_VERSION);
     writer.uint32(tick);
     writer.uint8(score.home);
     writer.uint8(score.away);
     writer.uint8(celebrating ? TEAMS.indexOf(celebrating) : NOBODY);
+    // Only a change matters, so it may start again at 0.
+    writer.uint8(kickOffs % 256);
     writePosition(writer, ball.position);
     writeRotation(writer, ball.rotation);
     writeVelocity(writer, ball.velocity);
@@ -63,6 +65,7 @@ export class SnapshotCodec {
       tick: reader.uint32(),
       score: { home: reader.uint8(), away: reader.uint8() },
       celebrating: teamOf(reader.uint8()),
+      kickOffs: reader.uint8(),
       ball: {
         position: readPosition(reader),
         rotation: readRotation(reader),
@@ -92,25 +95,8 @@ export class SnapshotCodec {
       balance: readShare(reader),
       shotPower: readShare(reader),
       heading: readAngle(reader),
-      parts: this.assemble(
-        readPosition(reader),
-        PART_NAMES.map(() => readRotation(reader)),
-      ),
+      parts: assembleBody(this.skeleton, readPosition(reader), () => readRotation(reader)),
     };
-  }
-
-  /** Hangs every part on its parent, starting at the pelvis. Parents come first in `PART_NAMES`. */
-  private assemble(pelvis: Vec3, rotations: readonly Quat[]): readonly Transform[] {
-    const placed = new Map<PartName, Transform>();
-    PART_NAMES.forEach((name, index) => {
-      const { origin, joint } = this.skeleton.parts[name];
-      const parent = joint && placed.get(joint.parent);
-      const position = parent
-        ? add(parent.position, rotate(parent.rotation, sub(origin, this.skeleton.parts[joint.parent].origin)))
-        : pelvis;
-      placed.set(name, { position, rotation: rotations[index]! });
-    });
-    return [...placed.values()];
   }
 }
 

@@ -4,6 +4,7 @@ import type { CharacterSpawn } from './character/createFootballCharacter';
 import type { FootballCharacter } from './character/FootballCharacter';
 import type { PhysicsWorld } from './physics/PhysicsWorld';
 import type { GoalDetector } from './pitch/GoalDetector';
+import type { PlacePicker } from './pitch/startingPlace';
 import { IDLE_COMMAND, type PlayerCommand } from './PlayerCommand';
 import type { MatchRule } from './rules/MatchRule';
 import type { SimulationSnapshot } from './SimulationSnapshot';
@@ -19,6 +20,7 @@ export class MatchSimulation {
   private readonly goalsOf: Record<Team, number> = { home: 0, away: 0 };
   private celebrating: Team | null = null;
   private celebrationLeft = 0;
+  private kickOffs = 0;
   private readonly squad: FootballCharacter[] = [];
 
   constructor(
@@ -27,6 +29,7 @@ export class MatchSimulation {
     private readonly createCharacter: (spawn: CharacterSpawn) => FootballCharacter,
     private readonly goals: GoalDetector,
     private readonly rules: readonly MatchRule[],
+    private readonly placeAtKickOff: PlacePicker,
     readonly dt: number,
   ) {}
 
@@ -89,6 +92,7 @@ export class MatchSimulation {
       ball: this.ball.snapshot(),
       score: this.score,
       celebrating: this.celebrating,
+      kickOffs: this.kickOffs,
     };
   }
 
@@ -96,10 +100,22 @@ export class MatchSimulation {
     this.world.dispose();
   }
 
+  /** Puts everybody back in their own half and the ball in the centre. */
+  private kickOff(): void {
+    const occupied: Vec3[] = [];
+    for (const character of this.squad) {
+      const place = this.placeAtKickOff(character, occupied);
+      occupied.push(place.position);
+      character.startAt(place, this.ball.body);
+    }
+    this.resetBall();
+    this.kickOffs++;
+  }
+
   private updateScore(): void {
     if (this.celebrating) {
       this.celebrationLeft -= this.dt;
-      if (this.celebrationLeft <= 0) this.resetBall();
+      if (this.celebrationLeft <= 0) this.kickOff();
       return;
     }
     const scorer = this.goals.detect(this.ball.body.position());

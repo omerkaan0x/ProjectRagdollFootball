@@ -1,5 +1,6 @@
 import { compose, horizontal, length, rotationX, rotationY, rotationZ, type Vec3 } from '../../shared/math';
 import type { RigidBody } from '../physics/RigidBody';
+import type { StartingPlace } from '../pitch/startingPlace';
 import type { PlayerCommand } from '../PlayerCommand';
 import type { Ragdoll } from '../ragdoll/Ragdoll';
 import { PART_NAMES } from '../ragdoll/SkeletonDefinition';
@@ -41,12 +42,16 @@ const SPIN_IN_SKILL = 2;
 /** Connects input, body state and motion. The behaviour itself lives in the injected parts. */
 export class FootballCharacter {
   private time = 0;
+  private parts: CharacterParts;
 
   constructor(
     readonly id: string,
     readonly team: Team,
-    private readonly parts: CharacterParts,
-  ) {}
+    place: StartingPlace,
+    private readonly createParts: (place: StartingPlace) => CharacterParts,
+  ) {
+    this.parts = createParts(place);
+  }
 
   get ragdoll(): Ragdoll {
     return this.parts.ragdoll;
@@ -131,7 +136,14 @@ export class FootballCharacter {
     PART_NAMES.forEach((name) => this.parts.ragdoll.part(name).shift(offset));
   }
 
-  /** Lets go of the ball and takes the body off the pitch. The character cannot be used afterwards. */
+  /** Starts afresh at another place. Whatever the player was doing, lying on the ground included, is over. */
+  startAt(place: StartingPlace, ball: RigidBody): void {
+    this.leave(ball);
+    this.parts = this.createParts(place);
+    this.time = 0;
+  }
+
+  /** Lets go of the ball and takes the body off the pitch. */
   leave(ball: RigidBody): void {
     this.loseControl(ball);
     this.parts.ragdoll.dispose();

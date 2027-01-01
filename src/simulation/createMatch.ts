@@ -3,15 +3,17 @@ import { createFootballCharacter, type CharacterSpawn } from './character/create
 import { createField } from './createField';
 import { MatchSimulation } from './MatchSimulation';
 import { GoalDetector } from './pitch/GoalDetector';
+import { startingPlace, type PlacePicker } from './pitch/startingPlace';
 import { CrashRule } from './rules/CrashRule';
 import { SlideTackleRule } from './rules/SlideTackleRule';
 import { SqueezeRule } from './rules/SqueezeRule';
 import { TackleRule } from './rules/TackleRule';
 
-/** Composition root of a complete match. */
+/** Composition root of a complete match. `placeAtKickOff`: where everybody goes after a goal. */
 export const createMatch = async (
   config: GameConfig,
   lineup: readonly CharacterSpawn[] = [],
+  placeAtKickOff: PlacePicker = startingPlace,
 ): Promise<MatchSimulation> => {
   const { world, ball } = await createField(config);
   const match = new MatchSimulation(
@@ -25,6 +27,7 @@ export const createMatch = async (
       new SlideTackleRule(config.slide),
       new TackleRule(config.defence.tackle),
     ],
+    placeAtKickOff,
     1 / config.physics.tickRate,
   );
   lineup.forEach((spawn) => match.addCharacter(spawn));

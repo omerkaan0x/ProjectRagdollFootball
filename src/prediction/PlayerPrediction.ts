@@ -46,6 +46,13 @@ export class PlayerPrediction {
     this.missing = ZERO;
   }
 
+  /** Gives up the prediction without a transition, because the player has been put somewhere else. */
+  reset(): void {
+    this.follow();
+    this.weight = 0;
+    this.world.leave();
+  }
+
   /** Moves the player a little towards where the server says, before the next step. */
   correct(dt: number, withBall: boolean): void {
     const { correctionTime, maxCorrectionSpeed, tolerance } = this.tuning;

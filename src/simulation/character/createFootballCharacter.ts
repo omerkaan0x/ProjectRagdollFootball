@@ -1,7 +1,8 @@
 import type { GameConfig } from '../../config/GameConfig';
-import { rotationY, type Vec3 } from '../../shared/math';
+import { rotationY } from '../../shared/math';
 import type { Team } from '../Team';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
+import type { StartingPlace } from '../pitch/startingPlace';
 import { BallFlight } from '../ball/BallFlight';
 import { BallRoll } from '../ball/BallRoll';
 import { FOOTBALLER_PELVIS_HEIGHT, footballerBoot, footballerLeg, footballerSkeleton } from '../ragdoll/footballerSkeleton';
@@ -16,7 +17,7 @@ import { DribbleController } from './dribble/DribbleController';
 import { Dribbling } from './dribble/Dribbling';
 import { LegGuard } from './dribble/LegGuard';
 import { TouchFootwork } from './dribble/TouchFootwork';
-import { FootballCharacter } from './FootballCharacter';
+import { FootballCharacter, type CharacterParts } from './FootballCharacter';
 import { Heading } from './Heading';
 import { JumpController } from './jump/JumpController';
 import { GaitClock } from './motion/GaitClock';
@@ -32,6 +33,7 @@ import { StaggerLayer } from './motion/layers/StaggerLayer';
 import { StanceLayer } from './motion/layers/StanceLayer';
 import { StrikeLayer } from './motion/layers/StrikeLayer';
 import { PoseComposer } from './motion/PoseComposer';
+import { takeStance } from './motion/takeStance';
 import { RainbowFlickMotion } from './motion/skills/RainbowFlickMotion';
 import { RouletteMotion } from './motion/skills/RouletteMotion';
 import { BicycleKickMotion } from './motion/strikes/BicycleKickMotion';
@@ -75,22 +77,25 @@ import { StandingTackle } from './strike/techniques/StandingTackle';
 import { Volley } from './strike/techniques/Volley';
 import { VelocityPlanner } from './VelocityPlanner';
 
-export interface CharacterSpawn {
+export interface CharacterSpawn extends StartingPlace {
   readonly id: string;
   readonly team: Team;
-  /** On the ground. */
-  readonly position: Vec3;
-  readonly yaw: number;
 }
 
 export const createFootballCharacter = (
   world: PhysicsWorld,
   config: GameConfig,
-  { id, team, position, yaw }: CharacterSpawn,
-): FootballCharacter => {
+  { id, team, ...place }: CharacterSpawn,
+): FootballCharacter => new FootballCharacter(id, team, place, (start) => createParts(world, config, start));
+
+/** A body that stands at its place and has done nothing yet. */
+const createParts = (world: PhysicsWorld, config: GameConfig, { position, yaw }: StartingPlace): CharacterParts => {
   const { ragdoll: ragdollTuning, locomotion, kick, dribble, defence, ball, physics } = config;
   const ragdoll = world.createRagdoll(footballerSkeleton, { position, rotation: rotationY(yaw) });
   const standingHeight = FOOTBALLER_PELVIS_HEIGHT - locomotion.crouch;
+  const composer = new PoseComposer(footballerLeg, FOOTBALLER_PELVIS_HEIGHT);
+  const stance = new StanceLayer(locomotion, footballerLeg, FOOTBALLER_PELVIS_HEIGHT);
+  takeStance(ragdoll, composer, stance, yaw, standingHeight);
   const sensors = new BodySensors(ragdoll, footballerLeg, standingHeight, new RunUp(config.ragdoll.balance));
   const heading = new Heading(locomotion, yaw);
   const planner = new VelocityPlanner(locomotion, defence.stance);
@@ -102,7 +107,6 @@ export const createFootballCharacter = (
   const ballPlan = new BallPlan(dribble, locomotion, roll, planner);
   const footwork = new TouchFootwork(footballerLeg, footballerBoot, ball.radius, standingHeight);
 
-  const stance = new StanceLayer(locomotion, footballerLeg, FOOTBALLER_PELVIS_HEIGHT);
   const gaitLayer = new GaitLayer(locomotion, footballerLeg);
   const support = new SupportFoot(footballerLeg);
   const strikeLayer = new StrikeLayer({
@@ -166,7 +170,7 @@ export const createFootballCharacter = (
 
   const striker = new BallStriker(kick, ball.radius);
   const toucher = new BallToucher(dribble, footballerBoot, ball.radius);
-  return new FootballCharacter(id, team, {
+  return {
     ragdoll,
     sensors,
     balance: new BalanceMonitor(ragdollTuning.balance),
@@ -176,7 +180,7 @@ export const createFootballCharacter = (
     states,
     stance: defensiveStance,
     strikes,
-    composer: new PoseComposer(footballerLeg, FOOTBALLER_PELVIS_HEIGHT),
+    composer,
     ballHandler: new BallHandler({
       sensors,
       heading,
@@ -218,5 +222,5 @@ export const createFootballCharacter = (
       guard: new LegGuard(ragdoll),
       grip: new BootGrip(ragdoll, footballerSkeleton.parts.footL.friction),
     }),
-  });
+  };
 };

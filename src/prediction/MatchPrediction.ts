@@ -33,6 +33,8 @@ export class MatchPrediction {
   private playerId: string | null = null;
   private sequence = 0;
   private lastTick = 0;
+  /** The kick-off since which the prediction runs, or `null` before the first message. */
+  private kickOffs: number | null = null;
   private previous: Picture;
   private current: Picture;
 
@@ -54,6 +56,7 @@ export class MatchPrediction {
   /** Starts again for another player, or stops when there is none. */
   follow(playerId: string | null): void {
     this.playerId = playerId;
+    this.kickOffs = null;
     this.history.clear();
     this.foresight.clear();
     this.player.follow();
@@ -64,6 +67,7 @@ export class MatchPrediction {
   tick(command: PlayerCommand, view: SimulationSnapshot | null): PredictedCommand {
     const { dt } = this.world;
     this.sequence++;
+    if (view && this.isOutdated(view)) this.startAfresh(view.kickOffs);
     if (!this.tuning.enabled) this.player.follow();
     this.player.correct(dt, this.ball.isAtFeet);
     this.world.step(command, view?.characters.filter(({ id }) => id !== this.playerId) ?? []);
@@ -79,6 +83,9 @@ export class MatchPrediction {
   compare(snapshot: SimulationSnapshot, acknowledged: number): void {
     const elapsed = (snapshot.tick - this.lastTick) * this.world.dt;
     this.lastTick = snapshot.tick;
+    this.kickOffs ??= snapshot.kickOffs;
+    // The screen gets to the kick-off a little later. Until then there is nothing to compare.
+    if (this.isOutdated(snapshot)) return;
     this.foresight.learn(snapshot);
     const server = snapshot.characters.find(({ id }) => id === this.playerId);
     if (!server || !this.tuning.enabled) return;
@@ -89,6 +96,7 @@ export class MatchPrediction {
 
   /** Puts the prediction into the picture. `alpha` is the share of the next tick that has passed. */
   show(view: SimulationSnapshot, alpha: number): SimulationSnapshot {
+    if (this.isOutdated(view)) return view;
     const { previous, current } = this;
     const ball = blendTransforms(previous.ball, current.ball, alpha);
     return {
@@ -105,6 +113,19 @@ export class MatchPrediction {
 
   dispose(): void {
     this.world.dispose();
+  }
+
+  /** Whether everybody has been put back to their places since the prediction began. */
+  private isOutdated({ kickOffs }: SimulationSnapshot): boolean {
+    return this.kickOffs !== null && this.kickOffs !== kickOffs;
+  }
+
+  private startAfresh(kickOffs: number): void {
+    this.kickOffs = kickOffs;
+    this.history.clear();
+    this.foresight.clear();
+    this.player.reset();
+    this.ball.reset();
   }
 
   /** Only what the player has really seen counts. */

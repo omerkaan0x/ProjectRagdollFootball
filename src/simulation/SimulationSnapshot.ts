@@ -28,4 +28,6 @@ export interface SimulationSnapshot {
   readonly score: Score;
   /** The team that just scored, until the ball is back in play. */
   readonly celebrating: Team | null;
+  /** How often everybody has been put back to their places after a goal. Nobody has walked there when this changes. */
+  readonly kickOffs: number;
 }

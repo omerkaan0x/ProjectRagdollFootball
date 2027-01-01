@@ -19,7 +19,7 @@ const PUSH_IMPULSE = 300;
 export const startPractice = async (container: HTMLElement): Promise<void> => {
   const config = createGameConfig();
   const [match, screen] = await Promise.all([
-    createMatch(config, [PLAYER, DUMMY]),
+    createMatch(config, [PLAYER, DUMMY], ({ id }) => (id === PLAYER.id ? PLAYER : DUMMY)),
     GameScreen.create(container, config, [
       ['B', 'Topu ayağına getir'],
       ['T', 'Sana havadan top atar (vole, kafa, röveşata)'],
