@@ -14,6 +14,12 @@ const CELEBRATION_TIME = 2.5;
 
 export type CommandMap = ReadonlyMap<string, PlayerCommand>;
 
+/** Knows who has the ball at the moment. */
+export interface Possession {
+  /** `null` while the ball belongs to nobody. */
+  readonly ownerId: string | null;
+}
+
 /** Advances the match by fixed ticks. Runs the same in a browser, a test or a server. */
 export class MatchSimulation {
   private ticks = 0;
@@ -26,6 +32,7 @@ export class MatchSimulation {
   constructor(
     private readonly world: PhysicsWorld,
     readonly ball: Football,
+    readonly possession: Possession,
     private readonly createCharacter: (spawn: CharacterSpawn) => FootballCharacter,
     private readonly goals: GoalDetector,
     private readonly rules: readonly MatchRule[],
@@ -90,6 +97,7 @@ export class MatchSimulation {
       tick: this.tick,
       characters: this.squad.map((character) => character.snapshot()),
       ball: this.ball.snapshot(),
+      owner: this.possession.ownerId,
       score: this.score,
       celebrating: this.celebrating,
       kickOffs: this.kickOffs,

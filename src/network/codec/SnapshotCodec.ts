@@ -21,7 +21,7 @@ import {
 } from './quantize';
 
 /** Raise this with every change of the format. */
-const FORMAT_VERSION = 6;
+const FORMAT_VERSION = 7;
 
 const STATE_CODES: Readonly<Record<CharacterStateName, number>> = {
   balanced: 0,
@@ -41,7 +41,7 @@ const NOBODY = 255;
 export class SnapshotCodec {
   constructor(private readonly skeleton: SkeletonDefinition) {}
 
-  encode({ tick, characters, ball, score, celebrating, kickOffs }: SimulationSnapshot): Uint8Array<ArrayBuffer> {
+  encode({ tick, characters, ball, owner, score, celebrating, kickOffs }: SimulationSnapshot): Uint8Array<ArrayBuffer> {
     const writer = new ByteWriter();
     writer.uint8(FORMAT_VERSION);
     writer.uint32(tick);
@@ -56,6 +56,8 @@ export class SnapshotCodec {
     writeVelocity(writer, ball.spin);
     writer.uint8(characters.length);
     characters.forEach((character) => this.writeCharacter(writer, character));
+    const ownerIndex = characters.findIndex(({ id }) => id === owner);
+    writer.uint8(ownerIndex < 0 ? NOBODY : ownerIndex);
     return writer.finish();
   }
 
@@ -63,7 +65,7 @@ export class SnapshotCodec {
     const reader = new ByteReader(bytes);
     const version = reader.uint8();
     if (version !== FORMAT_VERSION) throw new Error(`Server speaks format ${version}, this client ${FORMAT_VERSION}`);
-    return {
+    const snapshot = {
       tick: reader.uint32(),
       score: { home: reader.uint8(), away: reader.uint8() },
       celebrating: teamOf(reader.uint8()),
@@ -76,6 +78,7 @@ export class SnapshotCodec {
       },
       characters: Array.from({ length: reader.uint8() }, () => this.readCharacter(reader)),
     };
+    return { ...snapshot, owner: snapshot.characters[reader.uint8()]?.id ?? null };
   }
 
   private writeCharacter(writer: ByteWriter, character: CharacterSnapshot): void {

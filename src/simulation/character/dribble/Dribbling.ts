@@ -103,8 +103,8 @@ export class Dribbling {
   }
 
   /** The ball has been sent away and must not be caught again at once. */
-  release(seconds = this.parts.shotPause): void {
-    this.parts.controller.pause(seconds);
+  release(): void {
+    this.parts.controller.pause(this.parts.shotPause);
   }
 
   cancel(): void {

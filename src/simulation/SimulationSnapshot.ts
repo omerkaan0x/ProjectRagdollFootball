@@ -27,6 +27,8 @@ export interface SimulationSnapshot {
   readonly tick: number;
   readonly characters: readonly CharacterSnapshot[];
   readonly ball: BallSnapshot;
+  /** The id of the player who has the ball, or `null` while it belongs to nobody. */
+  readonly owner: string | null;
   readonly score: Score;
   /** The team that just scored, until the ball is back in play. */
   readonly celebrating: Team | null;

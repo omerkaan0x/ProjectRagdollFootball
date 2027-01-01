@@ -53,11 +53,11 @@ export class LiveMatch {
   }
 
   step(): void {
-    const { characters, ball } = this.match;
-    const position = ball.body.position();
+    const { characters, ball, possession } = this.match;
+    const contest = { players: characters, ball: ball.body.position(), ownerId: possession.ownerId };
     const commands = characters.map((player) => {
       const command = this.players.get(player.id)!.next();
-      return [player.id, this.referee.judge(command, player, characters, position)] as const;
+      return [player.id, this.referee.judge(command, player, contest)] as const;
     });
     this.match.step(new Map(commands));
   }

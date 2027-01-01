@@ -126,6 +126,16 @@ export class FootballCharacter {
     return this.parts.ballHandler.hasJustWonBall;
   }
 
+  /** Whether the player has shot, lobbed or headed the ball in this very tick, so that it belongs to nobody any more. */
+  get hasJustSentBallAway(): boolean {
+    return this.parts.ballHandler.hasJustSentBallAway;
+  }
+
+  /** As long as somebody else has the ball, only a tackle can win it. */
+  leaveBall(isTaken: boolean): void {
+    this.parts.ballHandler.leaveBall(isTaken);
+  }
+
   /** Leaves the ball to somebody else for some seconds. */
   loseBall(seconds: number): void {
     this.parts.ballHandler.loseBall(seconds);

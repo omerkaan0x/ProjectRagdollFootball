@@ -179,7 +179,7 @@ const pullOfBlockedShot = async (tuning: SessionOptions['tuning']): Promise<numb
   session.run(0.6);
   const ball = session.match.ball.body.position();
   const rival = session.match.characters.find(({ id }) => id === opponent.id)!;
-  rival.shift(sub(vec3(ball.x + 3, 0, ball.z + 1.6), rival.position));
+  rival.shift(sub(vec3(ball.x + 3.4, 0, ball.z + 1.6), rival.position));
   session.run(0.6);
   let furthest = -Infinity;
   let pulledBack = 0;
@@ -248,6 +248,30 @@ test('the defensive stance is visible at once and the player ends where the serv
   session.run(1, [{ defend: true }]);
   expect(distance(placeOf(client.player), placeOf(session.onServer(client)))).toBeLessThan(0.1);
   expect(client.player.heading).toBeCloseTo(session.onServer(client).heading, 1);
+});
+
+test('a ball that somebody else has is not touched on the own screen either', async () => {
+  const session = await open({ players: 2 });
+  const [client, opponent] = session.clients as [OnlineClient, OnlineClient];
+  const wayOf = ({ player, screen }: OnlineClient) => sub(horizontal(screen!.ball.position), placeOf(player));
+  const press = (presser: OnlineClient): Partial<PlayerCommand> => {
+    const way = wayOf(presser);
+    return { move: length(way) > 0.15 ? normalize(way) : ZERO, sprint: length(way) > 1.2 };
+  };
+  for (let i = 0; i < 400 && session.match.possession.ownerId !== opponent.id; i++) session.run(1 / 60, [{}, press(opponent)]);
+  session.run(0.4, [{}, { move: LEFT }]);
+  const contacts = () => client.prediction['world'].player!.ballContacts;
+  const before = contacts();
+  let closest = Infinity;
+  for (let i = 0; i < 300; i++) {
+    session.run(1 / 60, [press(client), i < 150 ? { move: LEFT } : {}]);
+    closest = Math.min(closest, length(wayOf(client)));
+    expect(session.match.possession.ownerId).toBe(opponent.id);
+    // What the screen shows is where the ball really was a moment ago, without any jumps to the own feet and back.
+    expect(distance(ballOf(client), session.match.ball.body.position())).toBeLessThan(1.2);
+  }
+  expect(closest).toBeLessThan(0.8);
+  expect(contacts()).toBe(before);
 });
 
 test('a tackle meets the ball at once on the screen and then on the server', async () => {

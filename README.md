@@ -68,6 +68,9 @@ tek başına düzeltilmez, yalnızca oyuncuyla birlikte kayar. Devrilmeye hep su
 Topa hangi ayağın ne zaman değeceği adım döngüsüne bağlıdır. İki taraf farklı adımda olsaydı toplar birkaç dokunuşta
 birbirinden uzaklaşırdı; bu yüzden sunucu oyuncunun adımını da gönderir (`stride`) ve `StrideSync` ikisini aynı adımda tutar.
 
+Topun kimde olduğunu sunucu bildirir (`owner`). Başkasındaysa kendi ekranında da ayağın ona dokunmaz; yoksa top bir an ayağına gelip
+geri giderdi. Yalnızca ayak koyma (V) hemen görünür ve sunucu yanıtlayana kadar başarılı sayılır.
+
 Top yine de iki tarafta tam aynı yerde durmaz ve ayak ekranda topa değerken sunucuda ıskalayabilir. Tarayıcı onun için
 vuruşu da bildirir (`hasHitBall`). `StrikeReferee` top sunucuda da o oyuncudaysa vuruşu sayar, rakip topa belirgin
 biçimde daha yakınsa saymaz. Ayak koymada yalnızca sunucu karar verir. Sayılar `src/config/StrikeClaimTuning.ts` içinde.
@@ -146,7 +149,7 @@ src/
       strike/         Topa tek dokunuş: techniques/ içinde yerden şut, vole, röveşata, kafa, sektirme ve ayak koyma
       skills/         Birkaç dokunuşluk çalımlar: moves/ içinde marsilya dönüşü ve rainbow flick
       motion/         Hareketler; strikes/ ve skills/ içinde her vuruşun ve çalımın görünüşü
-    rules/            Oyuncular arasında olanlar: çarpışma, sıkışma, kayarak müdahale, ayak koyma
+    rules/            Oyuncular arasında olanlar: top kimde, çarpışma, sıkışma, kayarak müdahale, ayak koyma
     ball/  pitch/
   prediction/         Kendi oyuncunu ve topu tarayıcıda önden hesaplar, sunucuya göre düzeltir
   room/               Oda bilgisi: ad, kod, ayarlar, oyuncular, oda sahibi, maçı başlatma şartı
@@ -206,15 +209,20 @@ Sayılar `src/config/JuggleTuning.ts` ve `src/config/SkillTuning.ts` içinde.
 **Ctrl** basılıyken oyuncu alçalır, bacaklarını açar ve yürürken yüzünü hep topa döner (`DefensiveStance`, `DefenceLayer`).
 Koşudan yavaştır ama yönünü çabuk değiştirir; üstüne koşan biri onu deviremez, kendisi düşer.
 
+Topun bir sahibi vardır (`PossessionRule`): boştaki topa ilk dokunan. Top onun 1,8 metre yakınında kaldıkça başka kimsenin ayağı,
+takım arkadaşınınki de, topa dokunmaz, onu itmez ve ona şut çekemez (`BallAccess`); yani üstüne koşarak top alınmaz, önce
+çalmak gerekir: **V** ile ayak koyarak ya da **E** ile kayıp topa vurarak. Sahibi şut çeker ya da pas verirse, düşerse veya topu
+fazla açarsa top yine boştadır. Yarım metreden yüksekteki topa herkes kafa ya da vole vurabilir.
+
 **V** ayak koyar: `StandingTackle` de bir `StrikeTechnique`'tir. Oyuncu topa döner, gerekirse bir adım atar ve alçalıp bacağını
 uzatır. Ayak topa gerçekten değerse `BallWinner` topu basılı yön tuşuna, ama rakibin üstüne olmayacak şekilde yollar; yön tuşu
 yoksa top oyuncunun önünden geçer ve oyuncu rakiple topun arasında kalır. `TackleRule` rakibi biraz sendeletir, rakip 0,8 saniye
-topu geri alamaz. Ayak topa değmezse hiçbir şey olmaz ve oyuncu bir an geç kalır.
+topu V ile bile geri alamaz. Ayak topa değmezse hiçbir şey olmaz ve oyuncu bir an geç kalır.
 
 **E** ile kaymanın uzunluğu koşuya bağlıdır: hız ve kaç saniyedir koşulduğu (`RunUp`) başlangıç hızını ve süreyi belirler. Duran biri
 bir metreden az, uzun koşan biri 6 metre kadar kayar.
 
-Sayılar `src/config/DefenceTuning.ts` ve `src/config/SlideTuning.ts` içinde.
+Sayılar `src/config/DefenceTuning.ts`, `src/config/PossessionTuning.ts` ve `src/config/SlideTuning.ts` içinde.
 
 Ctrl+W tarayıcıda sekmeyi kapatır ve bunu bir sekmede hiçbir sayfa engelleyemez. Oyun bu yüzden tam ekranda oynanır: sahaya tıklamak ya
 da bir oyun tuşuna basmak fareyi (`MouseCapture`) ve tuşları (`KeyboardGuard`) oyuna alır. Ctrl tek başına yetmez, çünkü tarayıcılar

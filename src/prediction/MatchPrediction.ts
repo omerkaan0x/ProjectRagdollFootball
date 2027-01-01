@@ -70,6 +70,7 @@ export class MatchPrediction {
     if (view && this.isOutdated(view)) this.startAfresh(view.kickOffs);
     if (!this.tuning.enabled) this.player.follow();
     this.player.correct(dt, this.ball.isAtFeet);
+    this.world.player?.leaveBall(this.ball.isOfOther);
     this.world.step(command, view?.characters.filter(({ id }) => id !== this.playerId) ?? []);
     this.record();
     this.ball.advance(this.sequence, view, dt);

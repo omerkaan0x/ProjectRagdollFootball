@@ -8,6 +8,7 @@ import { BallRoll } from '../ball/BallRoll';
 import { FOOTBALLER_PELVIS_HEIGHT, footballerBoot, footballerLeg, footballerSkeleton } from '../ragdoll/footballerSkeleton';
 import { BallHandler } from './BallHandler';
 import { BalanceMonitor } from './BalanceMonitor';
+import { BallAccess } from './BallAccess';
 import { BodySensors } from './BodySensors';
 import { DefensiveStance } from './defence/DefensiveStance';
 import { BallFollower } from './dribble/BallFollower';
@@ -141,6 +142,7 @@ const createParts = (world: PhysicsWorld, config: GameConfig, { position, yaw }:
   ];
   // New moves with several touches go here and into the `SkillLayer`.
   const skills = [new Roulette(config.skill.roulette), new RainbowFlick(config.skill.rainbow)];
+  const access = new BallAccess(config.possession);
   const strikes = new StrikeController(kick, new StrikePlanner(techniques, kick, dt));
   const states = new CharacterStateMachine(
     {
@@ -186,6 +188,7 @@ const createParts = (world: PhysicsWorld, config: GameConfig, { position, yaw }:
       sensors,
       heading,
       jump,
+      access,
       dribbling: new Dribbling({
         ragdoll,
         sensors,
@@ -203,6 +206,7 @@ const createParts = (world: PhysicsWorld, config: GameConfig, { position, yaw }:
         heading,
         planner,
         jump,
+        access,
         controller: strikes,
         forecast: new StrikeForecast(flight, sensors, heading, jump, physics.gravity, dt, kick.patience),
         aim: new AimForecast(),

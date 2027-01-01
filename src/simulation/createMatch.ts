@@ -5,6 +5,7 @@ import { MatchSimulation } from './MatchSimulation';
 import { GoalDetector } from './pitch/GoalDetector';
 import { startingPlace, type PlacePicker } from './pitch/startingPlace';
 import { CrashRule } from './rules/CrashRule';
+import { PossessionRule } from './rules/PossessionRule';
 import { SlideTackleRule } from './rules/SlideTackleRule';
 import { SqueezeRule } from './rules/SqueezeRule';
 import { TackleRule } from './rules/TackleRule';
@@ -16,9 +17,11 @@ export const createMatch = async (
   placeAtKickOff: PlacePicker = startingPlace,
 ): Promise<MatchSimulation> => {
   const { world, ball } = await createField(config);
+  const possession = new PossessionRule(config.possession, ball.body);
   const match = new MatchSimulation(
     world,
     ball,
+    possession,
     (spawn) => createFootballCharacter(world, config, spawn),
     new GoalDetector(config.pitch, config.ball.radius),
     [
@@ -26,6 +29,7 @@ export const createMatch = async (
       new SqueezeRule(config.ragdoll.balance, config.pitch),
       new SlideTackleRule(config.slide),
       new TackleRule(config.defence.tackle),
+      possession,
     ],
     placeAtKickOff,
     1 / config.physics.tickRate,

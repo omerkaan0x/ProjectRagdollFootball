@@ -1,6 +1,7 @@
 import type { Vec3 } from '../../shared/math';
 import type { RigidBody } from '../physics/RigidBody';
 import type { PlayerCommand } from '../PlayerCommand';
+import type { BallAccess } from './BallAccess';
 import type { BodySensors } from './BodySensors';
 import type { Dribbling } from './dribble/Dribbling';
 import type { LegGuard } from './dribble/LegGuard';
@@ -17,6 +18,7 @@ export interface BallHandlerParts {
   readonly sensors: BodySensors;
   readonly heading: Heading;
   readonly jump: JumpController;
+  readonly access: BallAccess;
   readonly dribbling: Dribbling;
   readonly striking: Striking;
   readonly skills: SkillPerformer;
@@ -60,6 +62,11 @@ export class BallHandler {
     return this.parts.striking.hasJustWonBall;
   }
 
+  /** Whether the ball has been shot, lobbed or headed in this very tick. */
+  get hasJustSentBallAway(): boolean {
+    return this.parts.striking.hasJustSentAway;
+  }
+
   get isTackling(): boolean {
     return this.parts.striking.isTackling;
   }
@@ -71,17 +78,19 @@ export class BallHandler {
 
   /** The velocity needed to stay with the ball or to get to it in time, or `null` when any will do. */
   course(ball: RigidBody, wanted: Vec3): Vec3 | null {
-    const { striking, skills, dribbling } = this.parts;
-    return striking.course(wanted) ?? skills.course ?? dribbling.course(ball);
+    const { access, striking, skills, dribbling } = this.parts;
+    return striking.course(wanted) ?? skills.course ?? (access.isDenied ? null : dribbling.course(ball));
   }
 
   /** The direction that the ball or the strike asks the player to face, or `null` when there is none. */
   facing(command: PlayerCommand, ball: RigidBody): number | null {
-    return this.parts.striking.facing(command, ball) ?? this.parts.dribbling.facing(ball);
+    const { access, striking, dribbling } = this.parts;
+    return striking.facing(command, ball) ?? (access.isDenied ? null : dribbling.facing(ball));
   }
 
   update(command: PlayerCommand, ball: RigidBody, dt: number): BallPose {
-    const { striking, skills } = this.parts;
+    const { access, striking, skills } = this.parts;
+    access.advance(dt);
     const strike = striking.update(command, ball, !skills.isBusy, dt);
     if (striking.isSwinging) return this.followThrough(ball, strike);
     return this.performSkill(command, ball, dt) ?? this.dribble(ball, strike, dt);
@@ -92,15 +101,21 @@ export class BallHandler {
     return this.followThrough(ball, this.parts.striking.update(command, ball, true, dt));
   }
 
+  /** The ball belongs to somebody else, or not any more. */
+  leaveBall(isTaken: boolean): void {
+    this.parts.access.deny(isTaken);
+  }
+
   /** Somebody else has taken the ball away, and it cannot be fetched back for some seconds. */
   loseBall(seconds: number): void {
-    this.parts.skills.cancel();
-    this.parts.dribbling.release(seconds);
+    this.parts.access.lose(seconds);
   }
 
   /** The player has lost control of the body. */
   cancel(ball: RigidBody): void {
-    const { striking, skills, dribbling, guard, grip } = this.parts;
+    const { access, striking, skills, dribbling, guard, grip } = this.parts;
+    // Getting up again takes longer than the wait after a lost ball.
+    access.lose(0);
     striking.cancel();
     skills.cancel();
     dribbling.cancel();
@@ -109,45 +124,51 @@ export class BallHandler {
   }
 
   private followThrough(ball: RigidBody, strike: StrikeSwing | null): BallPose {
-    const { striking, skills, dribbling, guard, grip } = this.parts;
+    const { striking, skills, dribbling, grip } = this.parts;
     skills.cancel();
     dribbling.cancel();
     if (striking.hasJustWonBall) dribbling.takeOver(ball);
     else if (striking.hasJustStruck) dribbling.release();
-    guard.protect(ball, striking.isTouchDeliberate);
+    this.protect(ball, striking.isTouchDeliberate);
     grip.glide(striking.strikingFoot);
     return { ...NO_BALL_POSE, strike };
   }
 
   /** `null` when the feet are free for something else. */
   private performSkill(command: PlayerCommand, ball: RigidBody, dt: number): BallPose | null {
-    const { striking, skills, dribbling, jump, guard, grip } = this.parts;
-    if (jump.footing !== 'grounded') skills.cancel();
-    const touch = skills.update(command, ball, striking.isIdle && jump.footing === 'grounded', dt);
+    const { access, striking, skills, dribbling, jump, grip } = this.parts;
+    const isReady = jump.footing === 'grounded' && !access.isDenied;
+    if (!isReady) skills.cancel();
+    const touch = skills.update(command, ball, striking.isIdle && isReady, dt);
     if (touch === 'rolled') dribbling.takeOver(ball);
     if (touch === 'lofted') dribbling.release();
     if (!skills.isBusy) return null;
     dribbling.cancel();
-    guard.protect(ball, true);
+    this.protect(ball, true);
     grip.glide(null);
     return { ...NO_BALL_POSE, skill: skills.act(ball) };
   }
 
   private dribble(ball: RigidBody, strike: StrikeSwing | null, dt: number): BallPose {
-    const { striking, dribbling, guard, grip } = this.parts;
-    if (striking.isAwaitingFlight) {
+    const { access, striking, dribbling, grip } = this.parts;
+    if (striking.isAwaitingFlight || access.isDenied) {
       dribbling.cancel();
-      guard.protect(ball, false);
+      this.protect(ball, false);
       grip.glide(null);
       return { ...NO_BALL_POSE, strike };
     }
     dribbling.prepareShot(striking.isAiming);
     const needsBall = dribbling.needsBall(ball);
-    guard.protect(ball, needsBall);
+    this.protect(ball, needsBall);
     const drawnBack = strike && strike.weight > 0.3 ? strike.side : null;
     const touch = dribbling.update(ball, drawnBack, dt);
     grip.glide(dribbling.swingingSide);
     return { strike, skill: null, touch, ball: needsBall ? this.toLocal(ball) : null };
+  }
+
+  /** The legs never knock away a ball that they have to leave alone. That takes a tackle. */
+  private protect(ball: RigidBody, isDeliberate: boolean): void {
+    this.parts.guard.protect(ball, isDeliberate || this.parts.access.isDenied);
   }
 
   private toLocal(ball: RigidBody): Vec3 {

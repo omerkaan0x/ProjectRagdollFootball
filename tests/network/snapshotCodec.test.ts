@@ -63,6 +63,14 @@ test('a kick-off can be told from the one before', async () => {
   expect(told).toEqual([1, 2, 255, 0]);
 });
 
+test('tells who has the ball', async () => {
+  const spawnAt = (id: string, x: number) => ({ id, team: 'home' as const, position: vec3(x, 0, 0), yaw: 0 });
+  const match = await createMatch(createGameConfig(), [spawnAt('first', 0), spawnAt('second', 3)]);
+  onTestFinished(() => match.dispose());
+  const told = ['first', 'second', null, 'gone'].map((owner) => codec.decode(codec.encode({ ...match.snapshot(), owner })).owner);
+  expect(told).toEqual(['first', 'second', null, null]);
+});
+
 test('a decoded match looks the same as the original', async () => {
   const states = new Set<string>();
   let worstAngle = 0;
@@ -71,8 +79,8 @@ test('a decoded match looks the same as the original', async () => {
   await playWildMatch((original) => {
     const decoded = codec.decode(codec.encode(original));
     const { characters, ball, ...rest } = decoded;
-    const { tick, score, celebrating, kickOffs } = original;
-    expect(rest).toEqual({ tick, score, celebrating, kickOffs });
+    const { tick, owner, score, celebrating, kickOffs } = original;
+    expect(rest).toEqual({ tick, owner, score, celebrating, kickOffs });
     expect(distance(ball.position, original.ball.position)).toBeLessThan(0.002);
     expect(distance(ball.velocity, original.ball.velocity)).toBeLessThan(0.02);
     expect(distance(ball.spin, original.ball.spin)).toBeLessThan(0.02);

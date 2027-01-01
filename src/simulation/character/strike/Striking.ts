@@ -21,6 +21,7 @@ import type { RigidBody } from '../../physics/RigidBody';
 import type { PlayerCommand } from '../../PlayerCommand';
 import type { Ragdoll } from '../../ragdoll/Ragdoll';
 import type { Side } from '../../ragdoll/SkeletonDefinition';
+import type { BallAccess } from '../BallAccess';
 import type { BodySensors } from '../BodySensors';
 import { yawOf, type Heading } from '../Heading';
 import type { JumpController } from '../jump/JumpController';
@@ -43,6 +44,7 @@ export interface StrikingParts {
   readonly heading: Heading;
   readonly planner: VelocityPlanner;
   readonly jump: JumpController;
+  readonly access: BallAccess;
   readonly controller: StrikeController;
   readonly forecast: StrikeForecast;
   readonly aim: AimForecast;
@@ -92,6 +94,12 @@ export class Striking {
   /** Whether the ball has been struck in this very tick. */
   get hasJustStruck(): boolean {
     return this.isContactTick;
+  }
+
+  /** Whether the ball has just left the player for good. Somebody who tackles or juggles keeps it. */
+  get hasJustSentAway(): boolean {
+    const { kind } = this.parts.controller;
+    return this.isContactTick && kind !== 'tackle' && kind !== 'juggle';
   }
 
   get isTackling(): boolean {
@@ -176,7 +184,8 @@ export class Striking {
     ball: RigidBody,
     { technique, side }: NonNullable<StrikeController['striking']>,
   ): void {
-    const { controller, striker, ragdoll } = this.parts;
+    const { access, controller, striker, ragdoll } = this.parts;
+    if (!access.allows(controller.kind, ball)) return;
     const spot = technique.spot(side);
     if (!striker.reaches(ball, ragdoll.part(spot.part), spot)) {
       if (!this.isBelieved(command)) return;
