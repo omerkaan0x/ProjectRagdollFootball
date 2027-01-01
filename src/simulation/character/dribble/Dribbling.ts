@@ -20,6 +20,8 @@ export interface DribblingParts {
   readonly follower: BallFollower;
   readonly controller: DribbleController;
   readonly toucher: BallToucher;
+  /** Seconds without a touch after a shot. */
+  readonly shotPause: number;
 }
 
 /** Below this speed (m/s) both feet are free to go for the ball. */
@@ -101,8 +103,8 @@ export class Dribbling {
   }
 
   /** The ball has been sent away and must not be caught again at once. */
-  release(): void {
-    this.parts.controller.registerShot();
+  release(seconds = this.parts.shotPause): void {
+    this.parts.controller.pause(seconds);
   }
 
   cancel(): void {

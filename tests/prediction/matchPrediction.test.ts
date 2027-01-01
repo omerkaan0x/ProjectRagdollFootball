@@ -1,6 +1,6 @@
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { PredictedWorld } from '../../src/prediction/PredictedWorld';
-import { ZERO, distance, horizontal, length, vec3, type Vec3 } from '../../src/shared/math';
+import { ZERO, distance, horizontal, length, normalize, sub, vec3, type Vec3 } from '../../src/shared/math';
 import type { PlayerCommand } from '../../src/simulation/PlayerCommand';
 import type { CharacterSnapshot } from '../../src/simulation/SimulationSnapshot';
 import { OnlineSession, type OnlineClient, type SessionOptions } from '../support/OnlineSession';
@@ -162,6 +162,41 @@ test.each(['roulette', 'rainbow'] as const)('a %s is visible at once and ends wi
   expect(longestStep).toBeLessThan(0.3);
   expect(distance(placeOf(client.player), placeOf(session.onServer(client)))).toBeLessThan(0.3);
   expect(distance(ballOf(client), session.match.ball.body.position())).toBeLessThan(1);
+});
+
+test('the defensive stance is visible at once and the player ends where the server says', async () => {
+  const session = await open();
+  const [client] = session.clients as [OnlineClient];
+  const pelvis = () => client.player.parts[0]!.position.y;
+  const upright = pelvis();
+  expect(timeUntil(session, { defend: true }, () => pelvis() < upright - 0.08)).toBeLessThan(0.3);
+  session.run(1, [{ defend: true, move: LEFT }]);
+  session.run(1, [{ defend: true }]);
+  expect(distance(placeOf(client.player), placeOf(session.onServer(client)))).toBeLessThan(0.1);
+  expect(client.player.heading).toBeCloseTo(session.onServer(client).heading, 1);
+});
+
+test('a tackle meets the ball at once on the screen and then on the server', async () => {
+  const session = await open({ players: 2 });
+  const [tackler, opponent] = session.clients as [OnlineClient, OnlineClient];
+  const onServer = session.match.characters.find(({ id }) => id === tackler.id)!;
+  const wayFrom = (client: OnlineClient) => sub(horizontal(ballOf(client)), placeOf(client.player));
+  for (let i = 0; i < 400 && length(wayFrom(opponent)) > 0.8; i++) {
+    session.run(1 / 60, [{ defend: true }, { move: normalize(wayFrom(opponent)) }]);
+  }
+  const attack = () => ({ move: normalize(sub(placeOf(tackler.player), placeOf(opponent.player))) });
+  for (let i = 0; i < 400 && length(wayFrom(tackler)) > 1.4; i++) session.run(1 / 60, [{ defend: true }, attack()]);
+  const contacts = () => tackler.prediction['world'].player!.ballContacts;
+  const before = contacts();
+  let seenAt = Infinity;
+  let wonAt = Infinity;
+  for (let frame = 1; frame <= 40; frame++) {
+    session.run(1 / 60, [{ defend: true, tackle: frame === 1 }, attack()]);
+    if (contacts() > before) seenAt = Math.min(seenAt, frame / 60);
+    if (onServer.hasJustWonBall) wonAt = Math.min(wonAt, frame / 60);
+  }
+  expect(seenAt).toBeLessThan(0.25);
+  expect(wonAt).toBeLessThan(0.45);
 });
 
 test('the server decides who falls; afterwards the player reacts at once again', async () => {

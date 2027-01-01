@@ -31,7 +31,7 @@ export class DribbleController {
   /** How far the foot had got when it met the ball. It returns from there, or the leg would jerk. */
   private reached = 0;
   private touchPause = 0;
-  private shotPause = 0;
+  private ballPause = 0;
 
   constructor(
     private readonly tuning: DribbleTuning,
@@ -44,9 +44,9 @@ export class DribbleController {
     return this.phase === 'reaching' || isComingBack ? this.side : null;
   }
 
-  /** False when switched off and right after a shot. */
+  /** False when switched off, right after a shot and after losing the ball. */
   get isActive(): boolean {
-    return this.tuning.enabled && this.shotPause === 0;
+    return this.tuning.enabled && this.ballPause === 0;
   }
 
   get canTouch(): boolean {
@@ -56,7 +56,7 @@ export class DribbleController {
   update(input: DribbleInput, dt: number): TouchPose | null {
     this.elapsed += dt;
     this.touchPause = Math.max(0, this.touchPause - dt);
-    this.shotPause = Math.max(0, this.shotPause - dt);
+    this.ballPause = Math.max(0, this.ballPause - dt);
     if (this.phase === 'idle' && this.canTouch) this.tryReach(input);
     switch (this.phase) {
       case 'idle':
@@ -74,10 +74,10 @@ export class DribbleController {
     this.touchPause = this.tuning.touchPause;
   }
 
-  /** Leaves the ball alone for a while, so that a shot is not caught again. */
-  registerShot(): void {
+  /** Leaves the ball alone for some seconds, so that for example a shot is not caught again. */
+  pause(seconds: number): void {
     this.cancel();
-    this.shotPause = this.tuning.shotPause;
+    this.ballPause = seconds;
   }
 
   cancel(): void {

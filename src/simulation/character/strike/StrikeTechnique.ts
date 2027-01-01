@@ -1,3 +1,4 @@
+import type { TackleTuning } from '../../../config/DefenceTuning';
 import type { JuggleTuning } from '../../../config/JuggleTuning';
 import type { LaunchTuning } from '../../../config/KickTuning';
 import type { Vec3 } from '../../../shared/math';
@@ -46,8 +47,14 @@ export interface StrikeTiming {
   readonly recover: number;
 }
 
-/** Either away to where the player aims, or up so that it comes down at the player again. */
-export type StrikeLaunch = { readonly aimed: LaunchTuning } | { readonly toss: JuggleTuning };
+/**
+ * Either away to where the player aims, or up so that it comes down at the player again, or out of the reach of an
+ * opponent.
+ */
+export type StrikeLaunch =
+  | { readonly aimed: LaunchTuning }
+  | { readonly toss: JuggleTuning }
+  | { readonly won: TackleTuning };
 
 /** The spot of the body that meets the ball. */
 export interface StrikingSpot {

@@ -1,6 +1,7 @@
 import { clampLength, rotate, rotationY, vec3, type Vec3 } from '../shared/math';
 import type { PlayerCommand } from '../simulation/PlayerCommand';
 import type { InputSource } from './InputSource';
+import { KeyboardGuard } from './KeyboardGuard';
 import { MouseCapture } from './MouseCapture';
 
 export interface LookDelta {
@@ -10,6 +11,9 @@ export interface LookDelta {
 
 const MOUSE_SENSITIVITY = 0.0025;
 const GAME_KEYS = new Set(['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+/** Keys that only mean something else to the browser while Ctrl is held. */
+const ACTION_KEYS = new Set(['KeyF', 'KeyQ', 'KeyV', 'KeyE', 'KeyC', 'KeyR', 'KeyG']);
+const DEFEND_KEYS = ['ControlLeft', 'ControlRight'];
 
 /** Names for `MouseEvent.button`. */
 const MOUSE_BUTTONS: Readonly<Record<number, string>> = { 0: 'MouseLeft', 2: 'MouseRight' };
@@ -21,6 +25,7 @@ export class KeyboardMouseInput implements InputSource {
   private yaw = 0;
   private pitch = 0;
   private readonly mouse: MouseCapture;
+  private readonly guard = new KeyboardGuard(() => DEFEND_KEYS.some((code) => this.held.has(code)));
   private isPaused = false;
 
   constructor(
@@ -58,8 +63,10 @@ export class KeyboardMouseInput implements InputSource {
       lob: this.isActive('MouseRight'),
       head: this.isActive('KeyF'),
       juggle: this.isActive('KeyQ'),
+      defend: this.isActive(...DEFEND_KEYS),
       // A press, not a hold: keeping the key down must not bounce the player.
       jump: this.pressed.has('Space'),
+      tackle: this.pressed.has('KeyV'),
       slide: this.pressed.has('KeyE'),
       roulette: this.pressed.has('KeyC'),
       rainbow: this.pressed.has('KeyR'),
@@ -99,10 +106,15 @@ export class KeyboardMouseInput implements InputSource {
 
   private handleKeyDown(event: KeyboardEvent): void {
     if (this.isPaused || event.target instanceof HTMLInputElement) return;
-    if (GAME_KEYS.has(event.code)) event.preventDefault();
+    if (GAME_KEYS.has(event.code) || (event.ctrlKey && this.hasAction(event.code))) event.preventDefault();
     if (event.repeat) return;
+    if (DEFEND_KEYS.includes(event.code)) this.guard.claimKeys();
     this.shortcuts[event.code]?.();
     this.press(event.code);
+  }
+
+  private hasAction(code: string): boolean {
+    return ACTION_KEYS.has(code) || code in this.shortcuts;
   }
 
   private handleMouseDown({ button }: MouseEvent): void {

@@ -1,3 +1,4 @@
+import type { StanceTuning } from '../../config/DefenceTuning';
 import type { LocomotionTuning } from '../../config/LocomotionTuning';
 import { ZERO, add, clampLength, length, normalize, scale, sub, type Vec3 } from '../../shared/math';
 import type { PlayerCommand } from '../PlayerCommand';
@@ -10,7 +11,10 @@ export class VelocityPlanner {
   private current: Vec3 = ZERO;
   private target: Vec3 = ZERO;
 
-  constructor(private readonly tuning: LocomotionTuning) {}
+  constructor(
+    private readonly tuning: LocomotionTuning,
+    private readonly stance: StanceTuning,
+  ) {}
 
   get velocity(): Vec3 {
     return this.current;
@@ -49,10 +53,10 @@ export class VelocityPlanner {
   }
 
   /** `course` replaces the requested velocity for now, without changing what the player wants. */
-  update({ move, sprint }: PlayerCommand, course: Vec3 | null, dt: number): void {
-    const topSpeed = sprint ? this.tuning.sprintSpeed : this.tuning.walkSpeed;
-    this.target = scale(clampLength(move, 1), topSpeed);
-    const change = clampLength(sub(course ?? this.target, this.current), this.tuning.acceleration * dt);
+  update({ move, sprint, defend }: PlayerCommand, course: Vec3 | null, dt: number): void {
+    const pace = defend ? this.stance : { ...this.tuning, speed: this.tuning.walkSpeed };
+    this.target = scale(clampLength(move, 1), sprint ? pace.sprintSpeed : pace.speed);
+    const change = clampLength(sub(course ?? this.target, this.current), pace.acceleration * dt);
     this.current = add(this.current, change);
   }
 }

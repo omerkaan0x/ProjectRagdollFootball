@@ -11,7 +11,7 @@ export interface TuningActions {
 export class TuningPanel {
   constructor(config: GameConfig, actions: TuningActions) {
     const gui = new GUI({ title: 'Ayarlar', width: 290 });
-    const { locomotion, jump, slide, kick, dribble, juggle, skill, ragdoll, ball } = config;
+    const { locomotion, jump, slide, kick, dribble, juggle, skill, defence, ragdoll, ball } = config;
 
     const tests = gui.addFolder('Deneme');
     tests.add(actions, 'pushPlayer').name('Beni it');
@@ -27,9 +27,10 @@ export class TuningPanel {
     movement.add(locomotion, 'leanPerAcceleration', 0, 0.05).name('Eğilme');
 
     movement.add(jump, 'height', 0.2, 1).name('Zıplama yüksekliği (m)');
-    movement.add(slide, 'boost', 0, 4).name('Kayma hızlanması (m/s)');
-    movement.add(slide, 'duration', 0.4, 1.6).name('Kayma süresi (sn)');
-    movement.add(slide, 'glideTime', 0, 1).name('Kaymada hızı koruma (sn)');
+    movement.add(slide, 'push', 0, 3).name('Kayma itişi, yeni koşan (m/s)');
+    movement.add(slide, 'boost', 0, 4).name('Kayma itişi, uzun koşan (m/s)');
+    movement.add(slide, 'duration', 0.5, 1.6).name('En uzun kayma (sn)');
+    movement.add(slide, 'glideTime', 0, 0.45).name('Kaymada hızı koruma (sn)');
 
     const balance = gui.addFolder('Denge');
     balance.add(ragdoll.drive, 'uprightTorque', 100, 2000).name('Dik durma gücü');
@@ -72,7 +73,15 @@ export class TuningPanel {
     skills.add(skill.rainbow, 'maxPace', 2, 6).name('Rainbow hızı (m/s)');
     skills.add(skill.rainbow, 'airTime', 1.1, 1.8).name('Rainbow yüksekliği (sn)');
 
-    [movement, balance, shooting, dribbling, skills].forEach((folder) => folder.close());
+    const defending = gui.addFolder('Defans');
+    defending.add(defence.stance, 'speed', 1, 5).name('Duruşta hız (m/s)');
+    defending.add(defence.stance, 'sprintSpeed', 2, 6).name('Duruşta koşu hızı (m/s)');
+    defending.add(defence.stance, 'crouch', 0, 0.25).name('Alçalma (m)');
+    defending.add(defence.tackle, 'speed', 2, 9).name('Ayak koyunca top hızı (m/s)');
+    defending.add(defence.tackle, 'lossTime', 0, 2).name('Rakip topu geri alamaz (sn)');
+    defending.add(defence.tackle, 'shock', 0, 1).name('Rakibin sendelemesi');
+
+    [movement, balance, shooting, dribbling, skills, defending].forEach((folder) => folder.close());
     if (innerWidth < 760) gui.close();
   }
 }

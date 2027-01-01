@@ -34,7 +34,7 @@ export class SlidingState implements CharacterState {
       return add(foot.position(), scale(foot.linearVelocity(), STEP_PREVIEW));
     }) as [Vec3, Vec3];
     const leftAhead = dot(sub(left, right), forward);
-    this.slide.start(forward, sensors.velocity, leftAhead > 0 ? 'left' : 'right');
+    this.slide.start(forward, sensors.velocity, sensors.blow.runUp, leftAhead > 0 ? 'left' : 'right');
   }
 
   update(_context: StateContext, _command: PlayerCommand, dt: number): CharacterStateName {

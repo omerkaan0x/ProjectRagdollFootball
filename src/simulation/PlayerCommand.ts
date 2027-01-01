@@ -13,6 +13,10 @@ export interface PlayerCommand {
   readonly head: boolean;
   /** Lifts the ball off the grass and keeps it in the air, one touch after another for as long as it is held. */
   readonly juggle: boolean;
+  /** Held to face the ball in a low, wide stance and shuffle around, to keep an opponent in front. */
+  readonly defend: boolean;
+  /** Puts a foot out to take the ball off somebody. */
+  readonly tackle: boolean;
   readonly jump: boolean;
   /** Slides feet first in the direction the player is facing. */
   readonly slide: boolean;
@@ -33,6 +37,8 @@ export const IDLE_COMMAND: PlayerCommand = {
   lob: false,
   head: false,
   juggle: false,
+  defend: false,
+  tackle: false,
   jump: false,
   slide: false,
   roulette: false,

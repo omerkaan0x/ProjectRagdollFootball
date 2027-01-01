@@ -40,6 +40,13 @@ test('a skill is done once per press, and juggling goes on for as long as the ke
   expect(queue.next()).toMatchObject({ juggle: true, roulette: false, rainbow: false });
 });
 
+test('a foot goes out once per press, and the stance lasts for as long as the key is held', () => {
+  const { queue, push } = createQueue();
+  push(1, { defend: true, tackle: true });
+  expect(queue.next()).toMatchObject({ defend: true, tackle: true });
+  expect(queue.next()).toMatchObject({ defend: true, tackle: false });
+});
+
 test('a player whose input stops coming stands still', () => {
   const { queue, push } = createQueue(3);
   push(1, { move: vec3(0, 0, 1), aimYaw: 2 });
@@ -53,10 +60,10 @@ test('late commands are skipped without losing a short press, and one stays as a
   const { queue, push } = createQueue();
   push(1);
   for (let i = 0; i < 5; i++) queue.next();
-  push(1, { jump: true, slide: true, lob: true, head: true, juggle: true, roulette: true, rainbow: true });
+  push(1, { jump: true, slide: true, lob: true, head: true, juggle: true, tackle: true, roulette: true, rainbow: true });
   push(4);
-  const pressed = { jump: true, slide: true, lob: true, head: true, juggle: true, roulette: true, rainbow: true };
-  const released = { jump: false, slide: false, lob: false, head: false, juggle: false, roulette: false, rainbow: false };
+  const pressed = { tackle: true, jump: true, slide: true, lob: true, head: true, juggle: true, roulette: true, rainbow: true };
+  const released = { tackle: false, jump: false, slide: false, lob: false, head: false, juggle: false, roulette: false, rainbow: false };
   expect(queue.next()).toMatchObject({ ...pressed, aimYaw: 5 });
   expect(queue.next()).toMatchObject({ ...released, aimYaw: 6 });
 });

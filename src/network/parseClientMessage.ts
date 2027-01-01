@@ -47,7 +47,7 @@ const parseName = ({ name: value }: Record<string, unknown>): ClientMessage | nu
 
 const parseCommand = (value: unknown): PlayerCommand | null => {
   if (!isRecord(value)) return null;
-  const { sprint, shoot, lob, head, juggle, jump, slide, roulette, rainbow, dive, aimYaw } = value;
+  const { sprint, shoot, lob, head, juggle, defend, tackle, jump, slide, roulette, rainbow, dive, aimYaw } = value;
   const move = parseMove(value.move);
   if (!move || !isFiniteNumber(aimYaw)) return null;
   return {
@@ -57,6 +57,8 @@ const parseCommand = (value: unknown): PlayerCommand | null => {
     lob: lob === true,
     head: head === true,
     juggle: juggle === true,
+    defend: defend === true,
+    tackle: tackle === true,
     jump: jump === true,
     slide: slide === true,
     roulette: roulette === true,

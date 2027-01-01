@@ -9,6 +9,8 @@ export interface MotionContext {
   readonly time: number;
   /** 0 to 1 within the current stride. */
   readonly gaitPhase: number;
+  /** 1 = normal steps, 2 = twice as many that are half as long. */
+  readonly quickness: number;
   /** Current height of the pelvis above the ground. */
   readonly pelvisHeight: number;
   readonly velocity: Vec3;

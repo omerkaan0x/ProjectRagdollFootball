@@ -65,11 +65,12 @@ src/
     physics/          Fizik arayüzleri; jolt/ bunların tek uygulaması
     ragdoll/          İskelet, eklem sınırları, kas güçleri
     character/        Durumlar, denge, yürüyüş, zıplama, kayma
+      defence/        Topa dönük alçak savunma duruşu
       dribble/        Ayakla top sürme
-      strike/         Topa tek dokunuş: techniques/ içinde yerden şut, vole, röveşata, kafa ve sektirme
+      strike/         Topa tek dokunuş: techniques/ içinde yerden şut, vole, röveşata, kafa, sektirme ve ayak koyma
       skills/         Birkaç dokunuşluk çalımlar: moves/ içinde marsilya dönüşü ve rainbow flick
       motion/         Hareketler; strikes/ ve skills/ içinde her vuruşun ve çalımın görünüşü
-    rules/            Oyuncular arasında olanlar: çarpışma, sıkışma, kayarak müdahale
+    rules/            Oyuncular arasında olanlar: çarpışma, sıkışma, kayarak müdahale, ayak koyma
     ball/  pitch/
   prediction/         Kendi oyuncunu ve topu tarayıcıda önden hesaplar, sunucuya göre düzeltir
   room/               Oda bilgisi: oyuncular, takımlar, hazır durumu, maçı başlatma şartı
@@ -112,6 +113,25 @@ ayak geç kalırsa hareket onu bekler. `SkillPerformer` topu ancak ayak gerçekt
 bacakları oynatır. Düşünce, zıplayınca veya kayınca çalım yarıda kalır.
 
 Sayılar `src/config/JuggleTuning.ts` ve `src/config/SkillTuning.ts` içinde.
+
+## Savunma
+
+**Ctrl** basılıyken oyuncu alçalır, bacaklarını açar ve yürürken yüzünü hep topa döner (`DefensiveStance`, `DefenceLayer`).
+Koşudan yavaştır ama yönünü çabuk değiştirir; üstüne koşan biri onu deviremez, kendisi düşer.
+
+**V** ayak koyar: `StandingTackle` de bir `StrikeTechnique`'tir. Oyuncu topa döner, gerekirse bir adım atar ve alçalıp bacağını
+uzatır. Ayak topa gerçekten değerse `BallWinner` topu basılı yön tuşuna, ama rakibin üstüne olmayacak şekilde yollar; yön tuşu
+yoksa top oyuncunun önünden geçer ve oyuncu rakiple topun arasında kalır. `TackleRule` rakibi biraz sendeletir, rakip 0,8 saniye
+topu geri alamaz. Ayak topa değmezse hiçbir şey olmaz ve oyuncu bir an geç kalır.
+
+**E** ile kaymanın uzunluğu koşuya bağlıdır: hız ve kaç saniyedir koşulduğu (`RunUp`) başlangıç hızını ve süreyi belirler. Duran biri
+bir metreden az, uzun koşan biri 6 metre kadar kayar.
+
+Sayılar `src/config/DefenceTuning.ts` ve `src/config/SlideTuning.ts` içinde.
+
+Ctrl+W tarayıcıda sekmeyi kapatır ve bunu bir pencerede hiçbir sayfa engelleyemez. `KeyboardGuard` bu yüzden Ctrl'ye ilk
+basıldığında tam ekrana geçer ve tuşları oyuna alır (Chrome ve Edge, `https` veya `localhost`). Esc ile tam ekrandan çıkılırsa sekme
+kapanmadan önce sorar. Yan yana iki pencerede denerken de böyledir.
 
 ## Kod kuralları
 

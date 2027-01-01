@@ -71,6 +71,16 @@ test('C and R do a skill once per press', () => {
   expect(input.sample(0)).toMatchObject({ roulette: false, rainbow: false });
 });
 
+test('Ctrl keeps the stance for as long as it is held, V puts a foot out once per press', () => {
+  const input = createInput();
+  pressKey('ControlLeft');
+  pressKey('KeyV');
+  expect(input.sample(0)).toMatchObject({ defend: true, tackle: true });
+  expect(input.sample(0)).toMatchObject({ defend: true, tackle: false });
+  fire('keyup', { code: 'ControlLeft' });
+  expect(input.sample(0).defend).toBe(false);
+});
+
 test('only the mouse turns the camera', () => {
   const input = createInput();
   for (const code of ['KeyZ', 'KeyX', 'KeyC', 'KeyE', 'KeyQ', 'KeyR']) pressKey(code);

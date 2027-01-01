@@ -1,3 +1,4 @@
+import type { TackleTuning } from '../../../config/DefenceTuning';
 import type { JuggleTuning } from '../../../config/JuggleTuning';
 import type { LaunchTuning } from '../../../config/KickTuning';
 import {
@@ -26,6 +27,8 @@ import type { JumpController } from '../jump/JumpController';
 import type { VelocityPlanner } from '../VelocityPlanner';
 import type { BallStriker } from './BallStriker';
 import type { BallTosser } from './BallTosser';
+import type { BallWinner } from './BallWinner';
+import { signOf } from './boot';
 import type { StrikeKind, StrikeSwing } from './Strike';
 import type { StrikeController } from './StrikeController';
 import type { StrikeForecast } from './StrikeForecast';
@@ -43,9 +46,10 @@ export interface StrikingParts {
   readonly forecast: StrikeForecast;
   readonly striker: BallStriker;
   readonly tosser: BallTosser;
+  readonly winner: BallWinner;
 }
 
-/** Everything that is done with one hit: shots, lobs, headers and keeping the ball in the air. */
+/** Everything that is done with one hit: shots, lobs, headers, tackles and keeping the ball in the air. */
 export class Striking {
   private hasStruckBall = false;
   private isContactTick = false;
@@ -88,13 +92,22 @@ export class Striking {
     return this.isContactTick;
   }
 
+  get isTackling(): boolean {
+    return this.isSwinging && this.parts.controller.kind === 'tackle';
+  }
+
+  /** Whether the ball has been taken off somebody in this very tick. */
+  get hasJustWonBall(): boolean {
+    return this.isContactTick && this.isTackling;
+  }
+
   /**
    * Whether only the strike itself may move the ball. A lob rises slowly past the swinging leg, which must not hit it a
-   * second time, and somebody who juggles plays the ball with one precise spot.
+   * second time, and somebody who juggles or tackles plays the ball with one precise spot.
    */
   get isTouchDeliberate(): boolean {
     const { kind } = this.parts.controller;
-    return kind === 'juggle' || (kind === 'lob' && this.hasStruckBall);
+    return kind === 'juggle' || kind === 'tackle' || (kind === 'lob' && this.hasStruckBall);
   }
 
   /** 0 unless a strike is being charged. */
@@ -108,8 +121,8 @@ export class Striking {
     return this.parts.controller.course(wanted) ?? this.parts.tosser.meeting?.velocity ?? null;
   }
 
-  facing(command: PlayerCommand): number | null {
-    return this.parts.tosser.meeting?.yaw ?? this.parts.controller.facing(this.aimOf(command));
+  facing(command: PlayerCommand, ball: RigidBody): number | null {
+    return this.parts.tosser.meeting?.yaw ?? this.parts.controller.facing(this.aimOf(command, ball));
   }
 
   /** `isFree` is false while the player is busy with something else and cannot begin a strike. */
@@ -126,9 +139,9 @@ export class Striking {
       pelvisHeight: sensors.pelvis.position.y,
       verticalSpeed: sensors.verticalSpeed,
     };
-    const wanted = isFree ? wantedStrike(command) : null;
+    const wanted = isFree ? this.possible(wantedStrike(command)) : null;
     const swing = controller.update(
-      { wanted, hasStruck: this.hasStruckBall, aimYaw: this.aimOf(command), stance, forecast },
+      { wanted, hasStruck: this.hasStruckBall, aimYaw: this.aimOf(command, ball), stance, forecast },
       dt,
     );
     if (!controller.striking) this.hasStruckBall &&= this.isSwinging;
@@ -152,6 +165,7 @@ export class Striking {
     const launch = technique.launch(controller.kind)!;
     if (technique.name === 'flickUp') this.parts.tosser.restart();
     if ('toss' in launch) this.toss(command, ball, launch.toss);
+    else if ('won' in launch) this.win(command, ball, launch.won, side);
     else this.launch(command, ball, launch.aimed);
     this.hasStruckBall = this.isContactTick = true;
     this.contacts++;
@@ -177,15 +191,32 @@ export class Striking {
     tosser.toss(ball, tuning, { ground, yaw, velocity });
   }
 
-  /** Somebody who juggles looks where they have sent the ball, everybody else to where it shall fly. */
-  private aimOf(command: PlayerCommand): number {
+  /** Takes the ball along, if possible to where the player wants to go. */
+  private win(command: PlayerCommand, ball: RigidBody, tuning: TackleTuning, side: Side): void {
+    const { winner, heading, sensors } = this.parts;
+    const { yaw } = heading;
+    const way = isMoving(command) ? yawOf(command.move) : null;
+    winner.win(ball, tuning, { way, yaw, footSign: signOf(side), velocity: sensors.velocity });
+  }
+
+  /** Nobody can put a foot out without standing on the other one. */
+  private possible(kind: StrikeKind | null): StrikeKind | null {
+    return kind === 'tackle' && this.parts.jump.footing !== 'grounded' ? null : kind;
+  }
+
+  /**
+   * Somebody who tackles looks at the ball, somebody who juggles to where they have sent it, and everybody else to
+   * where it shall fly.
+   */
+  private aimOf(command: PlayerCommand, ball: RigidBody): number {
     const kind = wantedStrike(command) ?? this.parts.controller.kind;
+    if (kind === 'tackle') return yawOf(sub(ball.position(), this.parts.sensors.pelvis.position));
     if (kind !== 'juggle') return command.aimYaw;
     return this.parts.tosser.meeting?.yaw ?? this.wayOf(command);
   }
 
-  private wayOf({ move }: PlayerCommand): number {
-    return length(move) > 0.1 ? yawOf(move) : this.parts.heading.yaw;
+  private wayOf(command: PlayerCommand): number {
+    return isMoving(command) ? yawOf(command.move) : this.parts.heading.yaw;
   }
 
   private findRearFoot(): Side {
@@ -195,5 +226,7 @@ export class Striking {
   }
 }
 
-const wantedStrike = ({ shoot, lob, head, juggle }: PlayerCommand): StrikeKind | null =>
-  shoot ? 'shot' : lob ? 'lob' : head ? 'header' : juggle ? 'juggle' : null;
+const isMoving = ({ move }: PlayerCommand): boolean => length(move) > 0.1;
+
+const wantedStrike = ({ shoot, lob, head, tackle, juggle }: PlayerCommand): StrikeKind | null =>
+  shoot ? 'shot' : lob ? 'lob' : head ? 'header' : tackle ? 'tackle' : juggle ? 'juggle' : null;

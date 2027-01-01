@@ -6,6 +6,7 @@ import { GoalDetector } from './pitch/GoalDetector';
 import { CrashRule } from './rules/CrashRule';
 import { SlideTackleRule } from './rules/SlideTackleRule';
 import { SqueezeRule } from './rules/SqueezeRule';
+import { TackleRule } from './rules/TackleRule';
 
 /** Composition root of a complete match. */
 export const createMatch = async (
@@ -22,6 +23,7 @@ export const createMatch = async (
       new CrashRule(config.ragdoll.balance),
       new SqueezeRule(config.ragdoll.balance, config.pitch),
       new SlideTackleRule(config.slide),
+      new TackleRule(config.defence.tackle),
     ],
     1 / config.physics.tickRate,
   );

@@ -10,7 +10,8 @@ const MAX_OFFSET = 0.2;
 
 /**
  * Whoever runs straight into somebody after a long run-up goes down together with them. The bodies alone do not always show it: legs
- * and ball meet first and spread the blow over several steps, so what counts is the run up to it.
+ * and ball meet first and spread the blow over several steps, so what counts is the run up to it. A defender who is down
+ * in the stance or puts a foot out stays up.
  */
 export class CrashRule implements MatchRule {
   constructor(private readonly tuning: BalanceTuning) {}
@@ -20,7 +21,7 @@ export class CrashRule implements MatchRule {
     for (const runner of upright.filter(({ isAtFullPace }) => isAtFullPace)) {
       upright
         .filter((other) => other !== runner && this.hasCrashed(runner, other))
-        .forEach((other) => [runner, other].forEach((player) => player.shake(1)));
+        .forEach((other) => [runner, other].filter(({ isBraced }) => !isBraced).forEach((player) => player.shake(1)));
     }
   }
 

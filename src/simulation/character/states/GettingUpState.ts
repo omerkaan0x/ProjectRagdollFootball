@@ -20,6 +20,8 @@ import type { BodyStrength, CharacterState, CharacterStateName, StateContext } f
 /** m/s up to which a body counts as lying still, and from which its momentum fully helps to get up. */
 const RESTING_SPEED = 1;
 const ROLLING_SPEED = 2.5;
+/** How alert somebody is after a slide that has come to rest: without momentum, but in control of the body. */
+const SLIDER_ALERTNESS = 0.6;
 /** Share of the time in which an alert player only sits up. */
 const SIT_UP_SHARE = 0.2;
 /** Share of the momentum that is lost per second. */
@@ -48,11 +50,12 @@ export class GettingUpState implements CharacterState {
     return this.momentum;
   }
 
-  enter({ heading, balance, sensors }: StateContext): void {
+  enter({ heading, balance, sensors }: StateContext, previous: CharacterStateName): void {
     this.elapsed = 0;
     balance.reset();
 
-    this.alertness = smoothstep(RESTING_SPEED, ROLLING_SPEED, length(horizontal(sensors.velocity)));
+    const rolling = smoothstep(RESTING_SPEED, ROLLING_SPEED, length(horizontal(sensors.velocity)));
+    this.alertness = previous === 'sliding' ? Math.max(SLIDER_ALERTNESS, rolling) : rolling;
     this.momentum = scale(horizontal(sensors.velocity), this.alertness);
     this.duration = lerp(this.tuning.getUpTime, this.tuning.rollUpTime, this.alertness);
 

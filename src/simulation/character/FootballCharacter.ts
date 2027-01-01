@@ -8,6 +8,7 @@ import type { Team } from '../Team';
 import { NO_BALL_POSE, type BallHandler, type BallPose } from './BallHandler';
 import type { BalanceMonitor } from './BalanceMonitor';
 import type { BodySensors } from './BodySensors';
+import type { DefensiveStance } from './defence/DefensiveStance';
 import { yawOf, type Heading } from './Heading';
 import type { GaitClock } from './motion/GaitClock';
 import type { PoseComposer } from './motion/PoseComposer';
@@ -26,6 +27,7 @@ export interface CharacterParts {
   readonly states: CharacterStateMachine;
   readonly composer: PoseComposer;
   readonly ballHandler: BallHandler;
+  readonly stance: DefensiveStance;
   readonly strikes: StrikeController;
 }
 
@@ -51,11 +53,12 @@ export class FootballCharacter {
   }
 
   update(command: PlayerCommand, ball: RigidBody, dt: number): void {
-    const { sensors, states, gait } = this.parts;
+    const { sensors, states, gait, stance } = this.parts;
     this.time += dt;
     sensors.update(this.course, dt);
     states.update(this.stateContext, command, dt);
-    gait.advance(length(horizontal(sensors.velocity)), dt);
+    stance.update(command.defend && states.current.name === 'balanced', dt);
+    gait.advance(length(horizontal(sensors.velocity)), stance.quickness, dt);
 
     this.move(this.useBall(command, ball, dt), dt);
   }
@@ -93,9 +96,24 @@ export class FootballCharacter {
     return this.parts.sensors.blow.runUp >= 1;
   }
 
+  /** Whether the player stands so low and wide that nobody runs them over. */
+  get isBraced(): boolean {
+    return this.parts.stance.isBraced || this.parts.ballHandler.isTackling;
+  }
+
   /** How often the player has touched or shot the ball so far. */
   get ballContacts(): number {
     return this.parts.ballHandler.contactCount;
+  }
+
+  /** Whether the player has taken the ball off somebody in this very tick. */
+  get hasJustWonBall(): boolean {
+    return this.parts.ballHandler.hasJustWonBall;
+  }
+
+  /** Leaves the ball to somebody else for some seconds. */
+  loseBall(seconds: number): void {
+    this.parts.ballHandler.loseBall(seconds);
   }
 
   /** Takes balance away: 1 makes a standing player fall. */
@@ -148,11 +166,12 @@ export class FootballCharacter {
   }
 
   private turn(command: PlayerCommand, ball: RigidBody, dt: number): void {
-    const { heading, ballHandler } = this.parts;
+    const { heading, ballHandler, stance, sensors } = this.parts;
     const { spinYaw } = ballHandler;
     if (spinYaw !== null) return heading.turnTowards(spinYaw, dt * SPIN_IN_SKILL);
     const moveYaw = length(command.move) > 0.1 ? yawOf(command.move) : heading.yaw;
-    heading.turnTowards(ballHandler.facing(command, ball) ?? moveYaw, dt);
+    const defendedYaw = stance.facing(sensors.pelvis.position, ball.position());
+    heading.turnTowards(ballHandler.facing(command, ball) ?? defendedYaw ?? moveYaw, dt);
   }
 
   /** The body still turns and strikes, but the player cannot run any more. */
@@ -177,6 +196,7 @@ export class FootballCharacter {
       {
         time: this.time,
         gaitPhase: gait.phase,
+        quickness: gait.quickness,
         pelvisHeight: sensors.pelvis.position.y,
         velocity: heading.toLocal(sensors.velocity),
         acceleration: heading.toLocal(sensors.acceleration),

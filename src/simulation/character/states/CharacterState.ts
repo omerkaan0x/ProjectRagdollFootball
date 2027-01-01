@@ -34,7 +34,7 @@ export interface CharacterState {
   readonly standProgress: number;
   /** Set while the move itself decides how fast the body goes, instead of the player. */
   readonly ownVelocity?: Vec3;
-  enter(context: StateContext): void;
+  enter(context: StateContext, previous: CharacterStateName): void;
   /** Undoes what must not outlast the state. */
   exit?(): void;
   /** Returns the state for the next tick; its own name means no change. */

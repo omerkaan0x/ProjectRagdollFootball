@@ -26,7 +26,9 @@ const CONTROLS: readonly ControlHint[] = [
   ['Q', 'Topu kaldır, havadaysa sektir (basılı tut)'],
   ['C', 'Marsilya dönüşü'],
   ['R', 'Topu başının üstünden aşır'],
-  ['E', 'Kayarak müdahale'],
+  ['Ctrl', 'Basılı tut: defans duruşu'],
+  ['V', 'Ayak koy, topu al'],
+  ['E', 'Kayarak müdahale (uzun koşunca uzağa)'],
   ['G', 'Kendini at'],
   ['Fare', 'Kamera'],
 ];

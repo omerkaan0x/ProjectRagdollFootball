@@ -5,6 +5,7 @@ import type { Side } from '../../ragdoll/SkeletonDefinition';
 /** Advances the stride. It only depends on speed, so server and clients stay in step. */
 export class GaitClock {
   private currentPhase = 0;
+  private currentQuickness = 1;
 
   constructor(private readonly tuning: LocomotionTuning) {}
 
@@ -12,14 +13,20 @@ export class GaitClock {
     return this.currentPhase;
   }
 
+  /** 1 = normal steps, 2 = twice as many that are half as long. */
+  get quickness(): number {
+    return this.currentQuickness;
+  }
+
   /** Seconds until a swinging foot lands. 0 while the foot is on the ground. */
   swingTimeLeft(side: Side, speed: number): number {
     const phase = phaseOf(side, this.currentPhase);
-    return phase < stanceShare(this.tuning, speed) ? 0 : (1 - phase) / cadence(this.tuning, speed);
+    return phase < stanceShare(this.tuning, speed) ? 0 : (1 - phase) / (cadence(this.tuning, speed) * this.currentQuickness);
   }
 
-  advance(speed: number, dt: number): void {
-    this.currentPhase = (this.currentPhase + cadence(this.tuning, speed) * dt) % 1;
+  advance(speed: number, quickness: number, dt: number): void {
+    this.currentQuickness = quickness;
+    this.currentPhase = (this.currentPhase + cadence(this.tuning, speed) * quickness * dt) % 1;
   }
 }
 

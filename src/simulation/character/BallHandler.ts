@@ -50,6 +50,15 @@ export class BallHandler {
     return this.parts.striking.chargedPower;
   }
 
+  /** Whether the ball has been taken off somebody in this very tick. */
+  get hasJustWonBall(): boolean {
+    return this.parts.striking.hasJustWonBall;
+  }
+
+  get isTackling(): boolean {
+    return this.parts.striking.isTackling;
+  }
+
   /** The direction that a skill turns the body to, faster than anybody walks around. `null` without a skill. */
   get spinYaw(): number | null {
     return this.parts.skills.facing;
@@ -63,7 +72,7 @@ export class BallHandler {
 
   /** The direction that the ball or the strike asks the player to face, or `null` when there is none. */
   facing(command: PlayerCommand, ball: RigidBody): number | null {
-    return this.parts.striking.facing(command) ?? this.parts.dribbling.facing(ball);
+    return this.parts.striking.facing(command, ball) ?? this.parts.dribbling.facing(ball);
   }
 
   update(command: PlayerCommand, ball: RigidBody, dt: number): BallPose {
@@ -76,6 +85,12 @@ export class BallHandler {
   /** Only carries on with a strike that has begun, while the body flies and cannot do anything else. */
   finishStrike(command: PlayerCommand, ball: RigidBody, dt: number): BallPose {
     return this.followThrough(ball, this.parts.striking.update(command, ball, true, dt));
+  }
+
+  /** Somebody else has taken the ball away, and it cannot be fetched back for some seconds. */
+  loseBall(seconds: number): void {
+    this.parts.skills.cancel();
+    this.parts.dribbling.release(seconds);
   }
 
   /** The player has lost control of the body. */
@@ -92,7 +107,8 @@ export class BallHandler {
     const { striking, skills, dribbling, guard, grip } = this.parts;
     skills.cancel();
     dribbling.cancel();
-    if (striking.hasJustStruck) dribbling.release();
+    if (striking.hasJustWonBall) dribbling.takeOver(ball);
+    else if (striking.hasJustStruck) dribbling.release();
     guard.protect(ball, striking.isTouchDeliberate);
     grip.glide(striking.strikingFoot);
     return { ...NO_BALL_POSE, strike };

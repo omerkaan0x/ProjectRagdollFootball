@@ -43,7 +43,7 @@ export class GaitLayer implements MotionLayer {
     const effort = clamp(speed / this.tuning.sprintSpeed, 0, 1.2);
     const direction = normalize(velocity);
     for (const side of SIDES) {
-      const step = this.footTarget(side, phaseOf(side, context.gaitPhase), direction, speed, effort);
+      const step = this.footTarget(side, phaseOf(side, context.gaitPhase), direction, speed, effort, context.quickness);
       blendFoot(frame, side, step, weight);
     }
     this.swingUpperBody(frame, context, direction, effort, weight);
@@ -52,10 +52,17 @@ export class GaitLayer implements MotionLayer {
     frame.pelvisHeight += (bob - 0.02 * effort) * weight;
   }
 
-  private footTarget(side: Side, phase: number, direction: Vec3, speed: number, effort: number): FootTarget {
+  private footTarget(
+    side: Side,
+    phase: number,
+    direction: Vec3,
+    speed: number,
+    effort: number,
+    quickness: number,
+  ): FootTarget {
     const { tuning, leg } = this;
     const duty = stanceShare(tuning, speed);
-    const stanceLength = (speed * duty) / cadence(tuning, speed);
+    const stanceLength = (speed * duty) / (cadence(tuning, speed) * quickness);
     const forwardShare = Math.max(direction.z, 0);
 
     let along: number;

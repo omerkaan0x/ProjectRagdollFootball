@@ -6,10 +6,10 @@ const TICK = 1 / 60;
 const FORWARD = vec3(0, 0, 1);
 const SPRINT = { move: FORWARD, sprint: true };
 
-/** A player who sprints for a second and then starts to slide. */
-const slideAtSprint = async (ball = vec3(10, 0, 10)): Promise<MatchDriver> => {
+/** A player who sprints for a while and then starts to slide. */
+const slideAtSprint = async (ball = vec3(10, 0, 10), runUp = 1): Promise<MatchDriver> => {
   const driver = await MatchDriver.create({ position: vec3(0, 0, -15) }, ball);
-  driver.run(1, SPRINT);
+  driver.run(runUp, SPRINT);
   driver.run(TICK, { ...SPRINT, slide: true });
   return driver;
 };
@@ -36,8 +36,8 @@ test.each([0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4])('slides feet first an
   expect(speedOf(driver)).toBeGreaterThan(5.5);
 });
 
-test('a slide keeps the speed of the run, goes far and ends in a run', async () => {
-  const driver = await slideAtSprint();
+test('a slide after a long run keeps its speed, goes far and ends in a run', async () => {
+  const driver = await slideAtSprint(vec3(10, 0, 10), 1.5);
   const start = driver.part('pelvis').position.z;
   driver.run(0.1, SPRINT);
   driver.run(0.25, SPRINT, () => expect(speedOf(driver)).toBeGreaterThan(7.5));
@@ -50,12 +50,33 @@ test('a slide keeps the speed of the run, goes far and ends in a run', async () 
   expect(speedOf(driver)).toBeGreaterThan(5.5);
 });
 
-test('a player who stands still can slide as well', async () => {
+/** How far the player gets before they start to rise. */
+const slideAfter = async (walk: number, sprint: number): Promise<number> => {
+  const driver = await MatchDriver.create({ position: vec3(0, 0, -15) });
+  driver.run(walk, { move: FORWARD });
+  driver.run(sprint, SPRINT);
+  const start = driver.part('pelvis').position.z;
+  driver.run(TICK, { ...SPRINT, slide: true });
+  while (driver.player.state === 'sliding') driver.run(TICK, SPRINT);
+  return driver.part('pelvis').position.z - start;
+};
+
+test('the longer the run before it, the further a slide goes', async () => {
+  const distances: number[] = [];
+  for (const sprint of [0, 0.1, 0.3, 0.6, 1.5]) distances.push(await slideAfter(1, sprint));
+  distances.slice(1).forEach((distance, index) => expect(distance).toBeGreaterThan(distances[index]! + 0.3));
+  // Somebody who has only just pressed the sprint key gets less than half as far as somebody at full pace.
+  expect(distances[1]).toBeLessThan(2.5);
+  expect(distances.at(-1)).toBeGreaterThan(5.5);
+});
+
+test('a player who stands still only slides a little', async () => {
   const driver = await MatchDriver.create();
   driver.run(0.5);
   driver.run(TICK, { slide: true });
   driver.run(1);
-  expect(driver.part('pelvis').position.z).toBeGreaterThan(1.2);
+  expect(driver.part('pelvis').position.z).toBeGreaterThan(0.5);
+  expect(driver.part('pelvis').position.z).toBeLessThan(1.3);
   driver.run(1.5);
   expect(driver.player.state).toBe('balanced');
   expect(driver.part('head').position.y).toBeGreaterThan(1.25);
