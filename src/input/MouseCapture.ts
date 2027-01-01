@@ -2,6 +2,12 @@
 const RETRY_TIME = 250;
 const MAX_TRIES = 8;
 
+/**
+ * Movement straight from the mouse. Otherwise browsers on Windows keep putting the hidden cursor back in the middle of
+ * the window, and now and then that counts as a movement of the mouse: the camera jumps.
+ */
+const RAW_MOVEMENT: PointerLockOptions = { unadjustedMovement: true };
+
 const wait = (milliseconds: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 /** Locks the mouse to the game so that moving it turns the camera. */
@@ -62,13 +68,23 @@ export class MouseCapture {
 
   private async request(): Promise<void> {
     try {
-      await this.canvas.requestPointerLock();
+      await this.lock();
       this.isRefused = false;
       this.hasWorked = true;
       // A menu may have opened in the meantime.
       if (!this.isWanted) this.release();
     } catch {
       this.isRefused = true;
+    }
+  }
+
+  private async lock(): Promise<void> {
+    try {
+      await this.canvas.requestPointerLock(RAW_MOVEMENT);
+    } catch (error) {
+      const isUnsupported = error instanceof DOMException && error.name === 'NotSupportedError';
+      if (!isUnsupported) throw error;
+      await this.canvas.requestPointerLock();
     }
   }
 }

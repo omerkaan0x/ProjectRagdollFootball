@@ -6,9 +6,11 @@ const page = {
   exitPointerLock: (): void => void (page.pointerLockElement = null),
 };
 let isRefusing = false;
+let hasRawMovement = true;
 
-const requestPointerLock = vi.fn(async (): Promise<void> => {
+const requestPointerLock = vi.fn(async (options?: PointerLockOptions): Promise<void> => {
   if (isRefusing) throw new Error('refused');
+  if (options?.unadjustedMovement && !hasRawMovement) throw new DOMException('unsupported', 'NotSupportedError');
   page.pointerLockElement = canvas;
 });
 const canvas = { requestPointerLock } as unknown as HTMLCanvasElement;
@@ -20,6 +22,7 @@ beforeEach(() => {
   requestPointerLock.mockClear();
   page.pointerLockElement = null;
   isRefusing = false;
+  hasRawMovement = true;
   vi.stubGlobal('document', page);
 });
 afterEach(() => {
@@ -34,6 +37,23 @@ test('the first click captures the mouse and the next one plays', async () => {
   await pass();
   expect(mouse.isActive).toBe(true);
   expect(mouse.handleClick()).toBe(true);
+});
+
+test('the movement comes straight from the mouse, so that putting the cursor back never turns the camera', async () => {
+  const mouse = new MouseCapture(canvas);
+  mouse.handleClick();
+  await pass();
+  expect(mouse.isActive).toBe(true);
+  expect(requestPointerLock.mock.calls).toEqual([[{ unadjustedMovement: true }]]);
+});
+
+test('where raw movement does not exist, the mouse is captured without it', async () => {
+  const mouse = new MouseCapture(canvas);
+  hasRawMovement = false;
+  mouse.handleClick();
+  await pass();
+  expect(mouse.isActive).toBe(true);
+  expect(requestPointerLock).toHaveBeenLastCalledWith();
 });
 
 test('a key captures the mouse as well, so that the camera turns for whoever just starts to run', async () => {
