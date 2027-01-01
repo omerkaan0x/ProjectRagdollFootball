@@ -11,6 +11,23 @@
   text-decoration: none;
 }
 
+button.mode-link {
+  border: 0;
+  cursor: pointer;
+}
+
+.mode-link.is-second {
+  top: 60px;
+}
+
+.mode-link.is-third {
+  top: 104px;
+}
+
+.mode-link[hidden] {
+  display: none;
+}
+
 .mode-link:hover,
 .mode-link:focus-visible {
   background: rgb(16 32 54 / 0.92);

@@ -1,28 +1,23 @@
 import type { Server } from 'node:http';
 import { WebSocketServer } from 'ws';
-import { ROOM_FULL } from '../network/messages';
 import { parseClientMessage } from '../network/parseClientMessage';
-import type { MatchRoom } from './MatchRoom';
+import type { Lobby } from './lobby/Lobby';
 
 /** Far more than one command needs. */
 const MAX_MESSAGE_BYTES = 1024;
 
-/** Connects every WebSocket that arrives at `path` to the room. */
-export const acceptPlayers = (server: Server, path: string, room: MatchRoom): WebSocketServer => {
+/** Brings every WebSocket that arrives at `path` into the lobby. */
+export const acceptPlayers = (server: Server, path: string, lobby: Lobby): WebSocketServer => {
   const sockets = new WebSocketServer({ server, path, maxPayload: MAX_MESSAGE_BYTES });
   sockets.on('connection', (socket) => {
     // Broken connections are always closed as well, and that is where the player leaves.
     socket.on('error', () => undefined);
-    const id = room.join({ send: (data) => socket.send(data) });
-    if (id === null) {
-      socket.close(ROOM_FULL);
-      return;
-    }
+    const seat = lobby.enter({ send: (data) => socket.send(data) });
     socket.on('message', (data) => {
       const message = parseClientMessage(String(data));
-      if (message) room.receive(id, message);
+      if (message) seat.receive(message);
     });
-    socket.on('close', () => room.leave(id));
+    socket.on('close', () => seat.leave());
   });
   return sockets;
 };

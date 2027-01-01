@@ -62,10 +62,9 @@ export class LiveMatch {
     this.match.step(new Map(commands));
   }
 
-  /** The score once a team has enough goals and the last one has been celebrated. */
-  finalScore(goalsToWin: number): Score | null {
-    const { score, isCelebrating } = this.match;
-    return !isCelebrating && Math.max(score.home, score.away) >= goalsToWin ? score : null;
+  /** `null` while a goal is being celebrated: then is not the time to end the match. */
+  get settledScore(): Score | null {
+    return this.match.isCelebrating ? null : this.match.score;
   }
 
   /** The current state as a message for each client, whether it plays or only watches. */

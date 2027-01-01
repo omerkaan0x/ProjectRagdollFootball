@@ -1,0 +1,91 @@
+/* Nothing below the dialog distracts from it. */
+.room-overlay.is-dialog {
+  background: rgb(10 22 38 / 0.88);
+}
+
+.room-panel.settings {
+  display: grid;
+  gap: 20px;
+  width: min(560px, 100%);
+  background: rgb(22 42 68);
+}
+
+.settings-section {
+  display: grid;
+  gap: 14px;
+  padding-top: 16px;
+  border-top: 1px solid rgb(255 255 255 / 0.14);
+}
+
+.settings-title {
+  margin: 0;
+  font-size: 16px;
+}
+
+.settings-field {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 16px;
+}
+
+.settings-label {
+  color: #b9c7d9;
+}
+
+.choice-group {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: rgb(0 0 0 / 0.25);
+}
+
+.choice {
+  position: relative;
+  cursor: pointer;
+}
+
+/* The text shows what is chosen. The input stays for the keyboard and for screen readers. */
+.choice-input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.choice-text {
+  display: block;
+  padding: 8px 4px;
+  border-radius: 7px;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.choice:hover .choice-input:enabled + .choice-text {
+  background: rgb(255 255 255 / 0.12);
+}
+
+.choice .choice-input:checked + .choice-text {
+  background: #2f9e4f;
+}
+
+.choice-input:focus-visible + .choice-text {
+  outline: 3px solid #8ec5ff;
+  outline-offset: 1px;
+}
+
+.choice-input:disabled + .choice-text {
+  opacity: 0.4;
+  cursor: default;
+}
+
+@media (max-width: 520px) {
+  .settings-field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

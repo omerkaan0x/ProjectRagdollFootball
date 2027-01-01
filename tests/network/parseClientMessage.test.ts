@@ -54,6 +54,9 @@ test.each([
   ['an unknown team', '{"type":"team","team":"referee"}'],
   ['a team that every object has', '{"type":"team","team":"constructor"}'],
   ['half ready', '{"type":"ready","isReady":"maybe"}'],
+  ['kicking nobody', '{"type":"kick"}'],
+  ['kicking somebody with an endless id', `{"type":"kick","playerId":"${'1'.repeat(500)}"}`],
+  ['no settings', '{"type":"settings"}'],
   ['an endless number', '{"type":"command","sequence":1,"command":{"move":{"x":1e999,"z":0},"aimYaw":0}}'],
 ])('refuses %s', (_name, text) => {
   expect(parseClientMessage(text)).toBeNull();
@@ -67,6 +70,10 @@ test('choices in the menu arrive the way they were made', () => {
     { type: 'ping', sentAt: 12.5, roundTrip: 0.04 },
     { type: 'ping', sentAt: 12.5, roundTrip: null },
     { type: 'seen', tick: 123456 },
+    { type: 'start' },
+    { type: 'kick', playerId: '12' },
+    { type: 'settings', settings: { name: 'Oda', playersPerTeam: 2, goalsToWin: 5, matchTime: 10 } },
+    { type: 'settings', settings: { name: 'Oda', playersPerTeam: 1, goalsToWin: 3, matchTime: null } },
   ] as const;
   for (const message of messages) expect(parseClientMessage(encode(message))).toEqual(message);
 });
@@ -101,4 +108,35 @@ test('nobody can run faster, fly or press keys with strange values', () => {
     hasHitBall: false,
   });
   expect(Math.abs(parseWith({ aimYaw: 1e12 })!.aimYaw)).toBeLessThanOrEqual(Math.PI);
+});
+
+test('the wishes of players who look for a room are checked as well', () => {
+  const parse = (message: object) => parseClientMessage(JSON.stringify(message));
+  expect(parse({ type: 'open' })).toBeNull();
+  expect(parse({ type: 'join', code: 'k7qf' })).toEqual({ type: 'join', code: 'K7QF', key: null });
+  expect(parse({ type: 'join', code: 'K7QF', key: 'abc' })).toEqual({ type: 'join', code: 'K7QF', key: 'abc' });
+  expect(parse({ type: 'join', code: 'K7QF', key: 'x'.repeat(500) })).toEqual({ type: 'join', code: 'K7QF', key: null });
+  expect(parse({ type: 'join', code: '__proto__' })).toBeNull();
+  expect(parse({ type: 'join', code: ['K7QF'] })).toBeNull();
+  expect(parse({ type: 'leave', extra: 1 })).toEqual({ type: 'leave' });
+});
+
+test('a room can only be set up the way the menu offers it', () => {
+  const settings = { name: 'Oda', playersPerTeam: 3, goalsToWin: 10, matchTime: null };
+  const parse = (changes: object) =>
+    parseClientMessage(JSON.stringify({ type: 'open', settings: { ...settings, ...changes } }));
+  expect(parse({})).toEqual({ type: 'open', settings });
+  expect(parse({ name: "  Ali'nin   odası ", extra: 1 })).toEqual({ type: 'open', settings: { ...settings, name: "Ali'nin odası" } });
+  const strange: readonly object[] = [
+    { name: ' ' },
+    { name: 7 },
+    { playersPerTeam: 50 },
+    { playersPerTeam: '3' },
+    { playersPerTeam: 1.5 },
+    { goalsToWin: 0 },
+    { goalsToWin: null },
+    { matchTime: 0.001 },
+    { matchTime: undefined },
+  ];
+  for (const changes of strange) expect(parse(changes), JSON.stringify(changes)).toBeNull();
 });

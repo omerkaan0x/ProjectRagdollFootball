@@ -6,7 +6,7 @@ import { createRoomTuning } from '../config/RoomTuning';
 import { KeyboardMouseInput } from '../input/KeyboardMouseInput';
 import { watchHeldKey } from '../input/watchHeldKey';
 import { SnapshotCodec } from '../network/codec/SnapshotCodec';
-import { MatchConnection, type DisconnectReason } from '../network/MatchConnection';
+import { MatchConnection } from '../network/MatchConnection';
 import { createNetworkConditions } from '../network/transport/NetworkConditions';
 import { openWebSocket } from '../network/transport/openWebSocket';
 import { TrafficMeter } from '../network/transport/TrafficMeter';
@@ -16,20 +16,18 @@ import { PlaybackClock } from '../presentation/playback/PlaybackClock';
 import { SnapshotBuffer } from '../presentation/playback/SnapshotBuffer';
 import { Notice } from '../presentation/ui/Notice';
 import { askName } from '../presentation/ui/room/askName';
-import { Scoreboard } from '../presentation/ui/room/Scoreboard';
-import { TeamMenu } from '../presentation/ui/room/TeamMenu';
 import { footballerSkeleton } from '../simulation/ragdoll/footballerSkeleton';
+import { createLobbyScreen } from './createLobbyScreen';
+import { createRoomScreen } from './createRoomScreen';
 import { GameLoop } from './GameLoop';
 import { GameScreen } from './GameScreen';
 import { NetworkMonitor } from './NetworkMonitor';
 import { OnlineView } from './OnlineView';
 import { rememberName, rememberedName } from './playerNameStore';
-import { RoomScreen } from './RoomScreen';
+import { RoomAddress } from './RoomAddress';
+import { rememberRoomKey } from './roomKeyStore';
 
-const DISCONNECT_TEXTS: Readonly<Record<DisconnectReason, string>> = {
-  full: 'Oda dolu. Yer açılınca katılacaksın.',
-  unreachable: 'Sunucuya ulaşılamıyor, yeniden deneniyor. Sunucuyu "npm run server" başlatır.',
-};
+const UNREACHABLE = 'Sunucuya ulaşılamıyor, yeniden deneniyor. Sunucuyu "npm run server" başlatır.';
 
 /** Multiplayer mode: the server runs the match, the browser sends input and only predicts the own player. */
 export const startOnline = async (container: HTMLElement): Promise<void> => {
@@ -52,27 +50,48 @@ export const startOnline = async (container: HTMLElement): Promise<void> => {
   const traffic = new TrafficMeter();
   const monitor = import.meta.env.DEV ? new NetworkMonitor({ clock, traffic, prediction }, conditions, predictionTuning) : null;
 
-  const menu = new TeamMenu(container, createRoomTuning(), {
-    chooseTeam: (team) => connection.chooseTeam(team),
-    setReady: (isReady) => connection.setReady(isReady),
+  const tuning = createRoomTuning();
+  const address = new RoomAddress(window);
+  const server = (): MatchConnection => connection;
+  const lobby = createLobbyScreen(container, { playerName: name, tuning, address, server });
+  const room = createRoomScreen(container, {
+    screen,
+    view,
+    input,
+    tuning,
+    invitation: () => address.invitation,
+    onLeave: () => lobby.forget(),
+    server,
   });
-  const room = new RoomScreen({ screen, view, input, menu, scoreboard: new Scoreboard(container) });
-  watchHeldKey('Tab', () => room.isPlaying, (isHeld) => room.showScoreboard(isHeld));
+  watchHeldKey('Tab', () => room.isPlaying, (isHeld) => room.holdTable(isHeld));
 
   notice.show('Sunucuya bağlanılıyor…');
   const openTransport = traffic.attachTo(withLag(openWebSocket, conditions));
   const codec = new SnapshotCodec(footballerSkeleton);
   const connection = new MatchConnection(matchUrl(network.path), openTransport, codec, network, {
-    onJoin: (playerId) => {
+    onRooms: (rooms) => {
       notice.show('');
+      room.leave();
+      lobby.update(rooms);
+    },
+    onRefuse: (reason) => {
+      room.leave();
+      lobby.refuse(reason);
+    },
+    onEnter: (code, key) => {
+      if (key) rememberRoomKey(code, key);
+      lobby.enter(code);
+    },
+    onJoin: (playerId) => {
       room.join(playerId);
       connection.introduce(name);
     },
     onRoom: (state) => room.update(state),
     onSnapshot: (snapshot, acknowledged) => view.receive(snapshot, acknowledged, seconds()),
-    onDisconnect: (reason) => {
+    onDisconnect: () => {
       room.leave();
-      notice.show(DISCONNECT_TEXTS[reason]);
+      lobby.hide();
+      notice.show(UNREACHABLE);
     },
     onPong: monitor?.reportPing,
   });

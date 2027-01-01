@@ -1,41 +1,39 @@
-import type { RoomMember } from '../../../room/RoomState';
 import type { Team } from '../../../simulation/Team';
+import { createButton } from '../createButton';
 import { createElement } from '../createElement';
+import { createPlayerList, type PlayerEntry } from './PlayerRow';
 import { TEAM_NAMES } from './roomTexts';
+
+export interface TeamColumnActions {
+  readonly join: () => void;
+  readonly kick: (playerId: string) => void;
+}
 
 /** One team in the menu: its players and the button to join it. */
 export class TeamColumn {
   private readonly count = createElement('span', 'room-count');
-  private readonly list = createElement('ul', 'room-list');
-  private readonly button = createElement('button', 'room-button');
+  private readonly list;
+  private readonly button: HTMLButtonElement;
   readonly element: HTMLElement;
 
   constructor(
     private readonly team: Team,
-    private readonly places: number,
-    onJoin: () => void,
+    { join, kick }: TeamColumnActions,
   ) {
-    this.button.type = 'button';
-    this.button.addEventListener('click', onJoin);
+    this.list = createPlayerList(kick);
+    this.button = createButton('room-button', '', join);
     const heading = createElement('h2', 'room-team-name', TEAM_NAMES[team], this.count);
-    this.element = createElement('section', `room-team is-${team}`, heading, this.list, this.button);
+    this.element = createElement('section', `room-team is-${team}`, heading, this.list.element, this.button);
   }
 
-  update(members: readonly RoomMember[], own: RoomMember): void {
-    const players = members.filter(({ team }) => team === this.team);
-    const isOwn = own.team === this.team;
-    const isFull = players.length >= this.places;
-    this.count.textContent = `${players.length}/${this.places}`;
-    this.list.replaceChildren(...players.map((player) => rowOf(player, player.id === own.id)));
+  /** `entries`: everybody in the room. `places`: how many fit into the team. */
+  update(entries: readonly PlayerEntry[], places: number): void {
+    const players = entries.filter(({ member }) => member.team === this.team);
+    const isOwn = players.some((player) => player.isOwn);
+    const isFull = players.length >= places;
+    this.count.textContent = `${players.length}/${places}`;
+    this.list.update(players);
     this.button.disabled = isOwn || isFull;
     this.button.textContent = isOwn ? 'Bu takımdasın' : isFull ? 'Dolu' : 'Katıl';
   }
 }
-
-const rowOf = ({ name, isReady }: RoomMember, isOwn: boolean): HTMLElement =>
-  createElement(
-    'li',
-    isOwn ? 'room-row is-own' : 'room-row',
-    createElement('span', 'room-name', name),
-    createElement('span', isReady ? 'room-mark is-ready' : 'room-mark', isReady ? 'Hazır' : 'Bekliyor'),
-  );

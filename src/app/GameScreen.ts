@@ -5,6 +5,7 @@ import { loadModel } from '../presentation/loadModel';
 import type { SnapshotView } from '../presentation/SnapshotView';
 import { Stage } from '../presentation/Stage';
 import { Hud, type ControlHint } from '../presentation/ui/Hud';
+import { clockText } from '../presentation/ui/room/roomTexts';
 import { BallView } from '../presentation/views/BallView';
 import { CharacterView, type KitColours } from '../presentation/views/CharacterView';
 import { ColliderView } from '../presentation/views/ColliderView';
@@ -74,6 +75,11 @@ export class GameScreen {
   /** Shows how to get the mouse back to the game while it does not turn the camera. */
   askForMouse(isMissing: boolean): void {
     this.hud.askForMouse(isMissing);
+  }
+
+  /** Seconds until the match is over, or `null` if it has no time limit. */
+  showTime(timeLeft: number | null): void {
+    this.hud.showTime(timeLeft === null ? '' : clockText(timeLeft));
   }
 
   toggleControls(): void {

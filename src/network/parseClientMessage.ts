@@ -1,17 +1,32 @@
 import { cleanName } from '../room/playerName';
+import { parseRoomCode } from '../room/roomCode';
+import { isRecord } from '../shared/isRecord';
 import { clampLength, vec3, wrapAngle, type Vec3 } from '../shared/math';
 import type { PlayerCommand } from '../simulation/PlayerCommand';
 import { TEAMS, type Team } from '../simulation/Team';
 import type { ClientMessage } from './messages';
+import { parseRoomSettings } from './parseRoomSettings';
 
 /** Seconds. Nobody needs to know more exactly how bad a worse connection is. */
 const MAX_ROUND_TRIP = 9.999;
+/** Longer than any id or key that the server gives out. */
+const MAX_TOKEN_LENGTH = 40;
 
 /** Players can send anything, so every value is checked before it reaches the room or the simulation. */
 export const parseClientMessage = (text: string): ClientMessage | null => {
   const message = parseJson(text);
   if (!isRecord(message)) return null;
   switch (message.type) {
+    case 'open':
+    case 'settings':
+      return parseSettings(message.type, message.settings);
+    case 'join':
+      return parseText(message.code, parseRoomCode, (code) => ({ type: 'join', code, key: parseToken(message.key) }));
+    case 'leave':
+    case 'start':
+      return { type: message.type };
+    case 'kick':
+      return parseText(message.playerId, parseToken, (playerId) => ({ type: 'kick', playerId }));
     case 'command':
       return parseNumberedCommand(message);
     case 'ping':
@@ -19,7 +34,7 @@ export const parseClientMessage = (text: string): ClientMessage | null => {
     case 'seen':
       return isUint32(message.tick) ? { type: 'seen', tick: message.tick } : null;
     case 'name':
-      return parseName(message);
+      return parseText(message.name, cleanName, (name) => ({ type: 'name', name }));
     case 'team':
       return isTeam(message.team) ? { type: 'team', team: message.team } : null;
     case 'ready':
@@ -28,6 +43,14 @@ export const parseClientMessage = (text: string): ClientMessage | null => {
       return null;
   }
 };
+
+const parseSettings = (type: 'open' | 'settings', value: unknown): ClientMessage | null => {
+  const settings = parseRoomSettings(value);
+  return settings && { type, settings };
+};
+
+const parseToken = (value: unknown): string | null =>
+  typeof value === 'string' && value.length <= MAX_TOKEN_LENGTH ? value : null;
 
 const parseNumberedCommand = ({ sequence, command: value }: Record<string, unknown>): ClientMessage | null => {
   const command = parseCommand(value);
@@ -40,9 +63,14 @@ const parsePing = ({ sentAt, roundTrip }: Record<string, unknown>): ClientMessag
   return { type: 'ping', sentAt, roundTrip: isMeasured ? Math.min(roundTrip, MAX_ROUND_TRIP) : null };
 };
 
-const parseName = ({ name: value }: Record<string, unknown>): ClientMessage | null => {
-  const name = typeof value === 'string' ? cleanName(value) : '';
-  return name ? { type: 'name', name } : null;
+/** Nothing is left of a text that is not usable. */
+const parseText = (
+  value: unknown,
+  clean: (text: string) => string | null,
+  toMessage: (text: string) => ClientMessage,
+): ClientMessage | null => {
+  const text = typeof value === 'string' ? clean(value) : null;
+  return text ? toMessage(text) : null;
 };
 
 const parseCommand = (value: unknown): PlayerCommand | null => {
@@ -82,8 +110,6 @@ const parseJson = (text: string): unknown => {
     return null;
   }
 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
 const isTeam = (value: unknown): value is Team => TEAMS.some((team) => team === value);
 

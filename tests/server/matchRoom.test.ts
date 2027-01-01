@@ -1,11 +1,13 @@
 import { expect, onTestFinished, test } from 'vitest';
 import { createGameConfig } from '../../src/config/GameConfig';
-import { createRoomTuning, type RoomTuning } from '../../src/config/RoomTuning';
+import { createRoomTuning } from '../../src/config/RoomTuning';
 import { createStrikeClaimTuning } from '../../src/config/StrikeClaimTuning';
 import { decodeUpdate } from '../../src/network/codec/matchUpdate';
 import { SnapshotCodec } from '../../src/network/codec/SnapshotCodec';
-import { decodeServerMessage, type ClientMessage } from '../../src/network/messages';
+import { decodeServerMessage, type DismissalReason, type RoomMessage } from '../../src/network/messages';
+import type { RoomSettings } from '../../src/room/RoomSettings';
 import type { RoomState } from '../../src/room/RoomState';
+import type { RoomStatus } from '../../src/room/RoomSummary';
 import { LiveMatch } from '../../src/server/LiveMatch';
 import { MatchRoom } from '../../src/server/MatchRoom';
 import { StrikeReferee } from '../../src/server/StrikeReferee';
@@ -20,11 +22,16 @@ const codec = new SnapshotCodec(footballerSkeleton);
 
 class Client {
   readonly received: (string | Uint8Array)[] = [];
+  readonly dismissals: DismissalReason[] = [];
   readonly id: string;
   private sequence = 0;
 
-  constructor(private readonly room: MatchRoom) {
-    this.id = room.join({ send: (data) => this.receive(data) })!;
+  constructor(
+    private readonly room: MatchRoom,
+    isOwner = false,
+  ) {
+    const dismiss = (reason: DismissalReason) => this.dismissals.push(reason);
+    this.id = room.join({ send: (data) => this.receive(data), dismiss }, isOwner)!;
   }
 
   private receive(data: string | Uint8Array): void {
@@ -32,7 +39,7 @@ class Client {
     if (typeof data !== 'string') this.say({ type: 'seen', tick: this.match.tick });
   }
 
-  say(message: ClientMessage): void {
+  say(message: RoomMessage): void {
     this.room.receive(this.id, message);
   }
 
@@ -41,6 +48,12 @@ class Client {
     this.say({ type: 'name', name });
     if (team) this.say({ type: 'team', team });
     if (isReady) this.say({ type: 'ready', isReady });
+    return this;
+  }
+
+  /** Only works for the host. */
+  start(): this {
+    this.say({ type: 'start' });
     return this;
   }
 
@@ -69,13 +82,15 @@ class Client {
   }
 }
 
-const createRoom = async (rules: Partial<RoomTuning> = {}) => {
+const SETTINGS: RoomSettings = { name: 'Oda', ...createRoomTuning().defaults };
+
+const createRoom = async (changes: Partial<RoomSettings> = {}) => {
   const match = await createMatch(createGameConfig());
   onTestFinished(() => match.dispose());
-  const room = new MatchRoom(new LiveMatch(match, codec, 18, new StrikeReferee(createStrikeClaimTuning())), {
-    rules: { ...createRoomTuning(), ...rules },
-    ticksPerReport: 60,
-  });
+  const told: RoomStatus[] = [];
+  const live = new LiveMatch(match, codec, 18, new StrikeReferee(createStrikeClaimTuning()));
+  const timing = { ticksPerSecond: 60, ticksPerReport: 60 };
+  const room = new MatchRoom(live, { ...SETTINGS, ...changes }, timing, (status) => told.push(status));
   const run = (ticks: number, onTick?: () => void): void => {
     for (let i = 0; i < ticks; i++) {
       onTick?.();
@@ -89,16 +104,23 @@ const createRoom = async (rules: Partial<RoomTuning> = {}) => {
     match.ball.body.setVelocity(vec3(0, 0, 15 * direction), ZERO);
     run(200);
   };
-  return { match, room, run, score, join: () => new Client(room) };
+  const join = (isOwner = false) => new Client(room, isOwner);
+  /** Ali, who is the host, and Veli play against each other. */
+  const startDuel = (): [Client, Client] => {
+    const [ali, veli] = [join().enter('Ali', 'home'), join().enter('Veli', 'away')];
+    ali.start();
+    return [ali, veli];
+  };
+  return { match, room, told, run, score, join, startDuel };
 };
 
 const playersIn = ({ characters }: SimulationSnapshot) => characters.map(({ id, team }) => [id, team]);
 
-test('nobody plays before both teams have players and everybody is ready', async () => {
+test('the host can only start when both teams have players and everybody else is ready', async () => {
   const { match, join, run } = await createRoom();
-  const ali = join().enter('Ali', 'home');
+  const ali = join().enter('Ali', 'home', false);
   const veli = join().enter('Veli');
-  const isPlaying = () => (run(2), ali.sees.phase === 'playing' || match.characters.length > 0);
+  const isPlaying = () => (ali.start(), run(2), ali.sees.phase === 'playing' || match.characters.length > 0);
   expect(isPlaying()).toBe(false);
   veli.say({ type: 'team', team: 'home' });
   veli.say({ type: 'ready', isReady: true });
@@ -115,31 +137,112 @@ test('nobody plays before both teams have players and everybody is ready', async
   expect(veli.match).toEqual(ali.match);
 });
 
-test('one who is not ready holds up the match until they are ready or gone', async () => {
-  const { join } = await createRoom();
-  const ali = join().enter('Ali', 'home');
-  join().enter('Veli', 'away', false);
-  const late = join().enter('Can');
+test('the match waits for the host, even if everybody is ready', async () => {
+  const { join, run } = await createRoom();
+  const [ali, veli] = [join().enter('Ali', 'home'), join().enter('Veli', 'away')];
+  run(60);
   expect(ali.sees.phase).toBe('lobby');
-  late.leave();
+  veli.start();
   expect(ali.sees.phase).toBe('lobby');
-  ali.say({ type: 'ready', isReady: false });
-  expect(ali.sees.members.map(({ isReady }) => isReady)).toEqual([false, false]);
-});
-
-test('the match starts when the last one who was not ready leaves', async () => {
-  const { join } = await createRoom();
-  const undecided = join().enter('Can');
-  const ali = join().enter('Ali', 'home');
-  join().enter('Veli', 'away');
-  expect(ali.sees.phase).toBe('lobby');
-  undecided.leave();
+  ali.start();
   expect(ali.sees.phase).toBe('playing');
 });
 
+test('one who is not ready holds up the match until they are ready or gone', async () => {
+  const { join } = await createRoom();
+  const ali = join().enter('Ali', 'home');
+  const veli = join().enter('Veli', 'away');
+  const late = join().enter('Can', 'away', false);
+  expect(ali.start().sees.phase).toBe('lobby');
+  late.leave();
+  veli.say({ type: 'ready', isReady: false });
+  expect(ali.start().sees.phase).toBe('lobby');
+  veli.say({ type: 'ready', isReady: true });
+  expect(ali.start().sees.phase).toBe('playing');
+});
+
+test('whoever has opened the room is its host whenever they are there', async () => {
+  const { join } = await createRoom();
+  const [veli, can] = [join().enter('Veli'), join().enter('Can')];
+  const owner = join(true);
+  expect(can.sees.hostId).toBe(veli.id);
+  owner.enter('Ali');
+  expect(can.sees.hostId).toBe(owner.id);
+  owner.leave();
+  expect(can.sees.hostId).toBe(veli.id);
+  veli.leave();
+  expect(can.sees.hostId).toBe(can.id);
+  const again = join(true).enter('Ali');
+  expect(can.sees.hostId).toBe(again.id);
+});
+
+test('the host throws players out, in the menu as well as during a match', async () => {
+  const { join, startDuel, run } = await createRoom();
+  const [ali, veli] = startDuel();
+  const can = join().enter('Can', 'home');
+  run(2);
+  expect(playersIn(ali.match)).toHaveLength(3);
+  veli.say({ type: 'kick', playerId: can.id });
+  ali.say({ type: 'kick', playerId: ali.id });
+  ali.say({ type: 'kick', playerId: '99' });
+  expect(ali.sees.members).toHaveLength(3);
+
+  ali.say({ type: 'kick', playerId: can.id });
+  run(2);
+  expect(can.dismissals).toEqual(['kicked']);
+  expect(ali.sees.members.map(({ name }) => name)).toEqual(['Ali', 'Veli']);
+  expect(playersIn(ali.match)).toEqual([
+    [ali.id, 'home'],
+    [veli.id, 'away'],
+  ]);
+  const { length } = can.received;
+  can.play({ jump: true });
+  run(60);
+  expect(can.received).toHaveLength(length);
+  expect([ali, veli].flatMap(({ dismissals }) => dismissals)).toEqual([]);
+});
+
+test('the host changes the settings between matches, and everybody is asked again', async () => {
+  const { join, told } = await createRoom();
+  const [ali, veli] = [join().enter('Ali', 'home'), join().enter('Veli', 'away')];
+  const settings: RoomSettings = { name: 'Yeni ad', playersPerTeam: 2, goalsToWin: 5, matchTime: 3 };
+  veli.say({ type: 'settings', settings });
+  expect(veli.sees.settings).toEqual(SETTINGS);
+  ali.say({ type: 'settings', settings });
+  expect(veli.sees.settings).toEqual(settings);
+  expect(veli.sees.members.map(({ team, isReady }) => [team, isReady])).toEqual([
+    ['home', false],
+    ['away', false],
+  ]);
+  expect(told).toEqual([{ phase: 'lobby', settings }]);
+
+  veli.say({ type: 'ready', isReady: true });
+  ali.start();
+  ali.say({ type: 'settings', settings: SETTINGS });
+  expect(veli.sees.settings).toEqual(settings);
+});
+
+test('the room never gets too small for those who are there', async () => {
+  const { join } = await createRoom();
+  const smaller: RoomSettings = { ...SETTINGS, playersPerTeam: 1 };
+  const ali = join().enter('Ali', 'home');
+  const veli = join().enter('Veli', 'home');
+  ali.say({ type: 'settings', settings: smaller });
+  expect(ali.sees.settings).toEqual(SETTINGS);
+  veli.say({ type: 'team', team: 'away' });
+  // Has not said a word yet, but is there.
+  const silent = join();
+  ali.say({ type: 'settings', settings: smaller });
+  expect(ali.sees.settings).toEqual(SETTINGS);
+  silent.leave();
+  ali.say({ type: 'settings', settings: smaller });
+  expect(ali.sees.settings).toEqual(smaller);
+  expect(join().id).toBeNull();
+});
+
 test('input moves only the player it belongs to', async () => {
-  const { join, run } = await createRoom();
-  const [walker, other] = [join().enter('Ali', 'home'), join().enter('Veli', 'away')];
+  const { startDuel, run } = await createRoom();
+  const [walker, other] = startDuel();
   run(2);
   const [start, otherStart] = walker.match.characters.map(({ parts }) => parts[0]!.position);
   run(60, () => walker.play({ move: vec3(1, 0, 0) }));
@@ -155,6 +258,7 @@ test('six players fit, stand apart and stay on their feet; the seventh has to wa
   const players = Array.from({ length: 6 }, join);
   expect(join().id).toBeNull();
   players.forEach((player, index) => player.enter(`Oyuncu ${index}`, index % 2 ? 'away' : 'home'));
+  players[0]!.start();
   run(60);
   const { characters } = players[0]!.match;
   expect(characters.filter(({ team }) => team === 'home')).toHaveLength(3);
@@ -165,8 +269,8 @@ test('six players fit, stand apart and stay on their feet; the seventh has to wa
 });
 
 test('who arrives during a match watches it and enters once a team is chosen', async () => {
-  const { join, run } = await createRoom();
-  const [ali] = [join().enter('Ali', 'home'), join().enter('Veli', 'away')];
+  const { join, startDuel, run } = await createRoom();
+  const [ali] = startDuel();
   const late = join().enter('Can', 'away', false);
   run(2);
   expect(late.sees.phase).toBe('playing');
@@ -177,8 +281,8 @@ test('who arrives during a match watches it and enters once a team is chosen', a
 });
 
 test('nobody changes sides or gets out of a running match through the menu', async () => {
-  const { join, run } = await createRoom();
-  const [ali] = [join().enter('Ali', 'home'), join().enter('Veli', 'away')];
+  const { startDuel, run } = await createRoom();
+  const [ali] = startDuel();
   ali.say({ type: 'team', team: 'away' });
   ali.say({ type: 'ready', isReady: false });
   run(2);
@@ -187,8 +291,8 @@ test('nobody changes sides or gets out of a running match through the menu', asy
 });
 
 test('the first team with enough goals wins, and everybody can play again', async () => {
-  const { match, join, run, score } = await createRoom({ goalsToWin: 2 });
-  const [ali, veli] = [join().enter('Ali', 'home'), join().enter('Veli', 'away')];
+  const { match, startDuel, run, score, told } = await createRoom({ goalsToWin: 2 });
+  const [ali, veli] = startDuel();
   score('home');
   score('away');
   expect(ali.sees).toMatchObject({ phase: 'playing', lastScore: null });
@@ -203,7 +307,8 @@ test('the first team with enough goals wins, and everybody can play again', asyn
   // This time on the other side.
   ali.say({ type: 'team', team: 'away' });
   veli.say({ type: 'team', team: 'home' });
-  [ali, veli].forEach((player) => player.say({ type: 'ready', isReady: true }));
+  veli.say({ type: 'ready', isReady: true });
+  ali.start();
   run(2);
   expect(ali.sees).toMatchObject({ phase: 'playing', lastScore: null });
   expect(ali.match.score).toEqual({ home: 0, away: 0 });
@@ -213,15 +318,47 @@ test('the first team with enough goals wins, and everybody can play again', asyn
   ]);
   run(5, () => ali.play({}));
   expect(ali.update.acknowledged).toBeGreaterThan(0);
+  expect(told.map(({ phase }) => phase)).toEqual(['playing', 'lobby', 'playing']);
 });
 
-test('a match goes to ten goals', () => {
-  expect(createRoomTuning().goalsToWin).toBe(10);
+test('unless the host chooses something else, a match goes to ten goals', () => {
+  expect(createRoomTuning().defaults).toEqual({ playersPerTeam: 3, goalsToWin: 10, matchTime: null });
+});
+
+test('a match with a time limit ends with it, and can end in a draw', async () => {
+  const { startDuel, run, score } = await createRoom({ matchTime: 0.2 });
+  const [ali, veli] = startDuel();
+  expect(ali.sees.timeLeft).toBe(12);
+  run(60);
+  expect(ali.sees.timeLeft).toBe(11);
+  score('home');
+  score('away');
+  run(12 * 60 - 460 - 1);
+  expect(ali.sees.phase).toBe('playing');
+  run(1);
+  expect(ali.sees).toMatchObject({ phase: 'lobby', timeLeft: null, lastScore: { home: 1, away: 1 } });
+
+  // The next one starts from the beginning.
+  veli.say({ type: 'ready', isReady: true });
+  ali.start();
+  expect(ali.sees.timeLeft).toBe(12);
+});
+
+test('a goal in the last second is celebrated and counts', async () => {
+  const { match, startDuel, run } = await createRoom({ matchTime: 0.05 });
+  const [ali] = startDuel();
+  run(3 * 60 - 20);
+  match.ball.placeAt(vec3(0, 0.3, 18));
+  match.ball.body.setVelocity(vec3(0, 0, 15), ZERO);
+  run(40);
+  expect(ali.sees.phase).toBe('playing');
+  run(200);
+  expect(ali.sees).toMatchObject({ phase: 'lobby', lastScore: { home: 1, away: 0 } });
 });
 
 test('the last goal is celebrated before the match ends', async () => {
-  const { match, join, run } = await createRoom({ goalsToWin: 1 });
-  const [ali] = [join().enter('Ali', 'home'), join().enter('Veli', 'away')];
+  const { match, startDuel, run } = await createRoom({ goalsToWin: 1 });
+  const [ali] = startDuel();
   match.ball.placeAt(vec3(0, 0.3, 18));
   match.ball.body.setVelocity(vec3(0, 0, 15), ZERO);
   run(60);
@@ -243,8 +380,8 @@ test('everybody hears the ping of the others', async () => {
 });
 
 test('a player who leaves disappears for the others', async () => {
-  const { join, run } = await createRoom();
-  const [leaver, stayer] = [join().enter('Ali', 'home'), join().enter('Veli', 'away')];
+  const { startDuel, run } = await createRoom();
+  const [leaver, stayer] = startDuel();
   run(10);
   leaver.leave();
   leaver.play({ jump: true });
@@ -254,8 +391,8 @@ test('a player who leaves disappears for the others', async () => {
 });
 
 test('without players the match is over, and without clients time stands still', async () => {
-  const { match, join, run, score } = await createRoom({ goalsToWin: 2 });
-  const players = [join().enter('Ali', 'home'), join().enter('Veli', 'away')];
+  const { match, join, startDuel, run, score } = await createRoom({ goalsToWin: 2 });
+  const players = startDuel();
   score('home');
   const watcher = join().enter('Can');
   players.forEach((player) => player.leave());
