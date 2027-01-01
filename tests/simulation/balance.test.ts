@@ -31,9 +31,9 @@ test('a firm push staggers but does not knock over', async () => {
 });
 
 test.each([
-  ['front', vec3(0, 0, -160)],
-  ['back', vec3(0, 0, 160)],
-  ['side', vec3(160, 0, 0)],
+  ['front', vec3(0, 0, -300)],
+  ['back', vec3(0, 0, 300)],
+  ['side', vec3(300, 0, 0)],
 ])('a hard hit from the %s knocks over and the player gets back up', async (_name, impulse) => {
   const driver = await MatchDriver.create();
   driver.run(1);

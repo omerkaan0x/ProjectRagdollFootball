@@ -6,6 +6,8 @@ const FORWARD = vec3(0, 0, 1);
 const BACK = vec3(0, 0, -1);
 /** Extra metres of run-up, so that the players meet at different moments of the stride. */
 const RUN_UPS = [0, 0.4, 0.8, 1.2, 1.6];
+/** Metres after which a sprinter is at full pace. */
+const LONG_RUN = 8.5;
 
 interface Actor {
   readonly position: Vec3;
@@ -87,10 +89,30 @@ test.each([
   ['the front', Math.PI],
   ['the side', Math.PI / 2],
   ['behind', 0],
-])('sprinting straight into somebody from %s knocks both over', async (_name, yaw) => {
+])('sprinting straight into somebody from %s after a long run knocks both over', async (_name, yaw) => {
   await expectFalls(
-    (runUp) => [{ position: vec3(0, 0, -5 - runUp), move: FORWARD, sprint: true }, { position: vec3(0, 0, 0), yaw }],
+    (runUp) => [{ position: vec3(0, 0, -LONG_RUN - runUp), move: FORWARD, sprint: true }, { position: vec3(0, 0, 0), yaw }],
     [true, true],
+  );
+});
+
+test.each([1, 2, 3, 4])('a short sprint of %i m into somebody knocks nobody over', async (distance) => {
+  await expectFalls(
+    (runUp) => [
+      { position: vec3(0, 0, -distance - runUp), move: FORWARD, sprint: true },
+      { position: vec3(0, 0, 0) },
+    ],
+    [false, false],
+  );
+});
+
+test('two players who have just started to sprint towards each other stay up', async () => {
+  await expectFalls(
+    (runUp) => [
+      { position: vec3(0, 0, -2 - runUp / 2), move: FORWARD, sprint: true },
+      { position: vec3(0, 0, 2 + runUp / 2), move: BACK, sprint: true },
+    ],
+    [false, false],
   );
 });
 
@@ -101,9 +123,12 @@ test.each([
   [0.5, false],
 ])('dribbling at a sprint into somebody %f m off centre knocks both over: %s', async (offset, falls) => {
   await expectFalls(
-    (runUp) => [{ position: vec3(0, 0, -6 - runUp), move: FORWARD, sprint: true }, { position: vec3(offset, 0, 0) }],
+    (runUp) => [
+      { position: vec3(0, 0, -LONG_RUN - runUp), move: FORWARD, sprint: true },
+      { position: vec3(offset, 0, 0) },
+    ],
     [falls, falls],
-    (runUp) => vec3(0, 0.12, -5.2 - runUp),
+    (runUp) => vec3(0, 0.12, 0.8 - LONG_RUN - runUp),
   );
 });
 
@@ -117,18 +142,18 @@ test('catching up with somebody who walks the same way knocks nobody over', asyn
   );
 });
 
-test('two sprinters who meet head-on both fall', async () => {
+test('two sprinters who meet head-on after a long run both fall', async () => {
   await expectFalls(
     (runUp) => [
-      { position: vec3(0, 0, -5 - runUp), move: FORWARD, sprint: true },
-      { position: vec3(0, 0, 5), move: BACK, sprint: true },
+      { position: vec3(0, 0, -LONG_RUN - runUp), move: FORWARD, sprint: true },
+      { position: vec3(0, 0, LONG_RUN), move: BACK, sprint: true },
     ],
     [true, true],
   );
 });
 
 test('sprinting into the boards ends on the ground', async () => {
-  await expectFalls((runUp) => [{ position: vec3(9 - runUp, 0, 0), move: vec3(1, 0, 0), sprint: true }], [true]);
+  await expectFalls((runUp) => [{ position: vec3(6 - runUp, 0, 0), move: vec3(1, 0, 0), sprint: true }], [true]);
 });
 
 test('walking into the boards or running along them does not', async () => {

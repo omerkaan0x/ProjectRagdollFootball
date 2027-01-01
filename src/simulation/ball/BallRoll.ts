@@ -7,6 +7,11 @@ const SPIN_INERTIA = 0.4;
 export class BallRoll {
   constructor(private readonly tuning: BallTuning) {}
 
+  /** m/s² by which a ball with this speed slows down. */
+  deceleration(speed: number): number {
+    return this.drag + this.damping * speed;
+  }
+
   /** Metres covered in the given time. */
   distance(speed: number, seconds: number): number {
     const { drag, damping } = this;

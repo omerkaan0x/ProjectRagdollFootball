@@ -1,5 +1,5 @@
 import type { LegMeasurements, Side } from '../../ragdoll/SkeletonDefinition';
-import type { Transform } from '../../../shared/math';
+import { slerp, type Transform } from '../../../shared/math';
 import { LegIkSolver } from './LegIkSolver';
 import { createMotionFrame, type MotionFrame } from './MotionFrame';
 import type { MotionContext, MotionLayer } from './MotionLayer';
@@ -28,8 +28,10 @@ export class PoseComposer {
     if (!target) return;
     const { hip, knee, ankle } = this.legs.solve(side, target, pelvis, heading);
     const suffix = side === 'left' ? 'L' : 'R';
-    frame.joints[`upperLeg${suffix}`] = hip;
-    frame.joints[`lowerLeg${suffix}`] = knee;
-    frame.joints[`foot${suffix}`] = ankle;
+    const { joints } = frame;
+    const share = target.share ?? 1;
+    joints[`upperLeg${suffix}`] = slerp(joints[`upperLeg${suffix}`], hip, share);
+    joints[`lowerLeg${suffix}`] = slerp(joints[`lowerLeg${suffix}`], knee, share);
+    joints[`foot${suffix}`] = slerp(joints[`foot${suffix}`], ankle, share);
   }
 }

@@ -19,8 +19,13 @@ export class Heading {
   }
 
   turnTowards(yaw: number, dt: number): void {
+    this.current = this.after(dt, yaw);
+  }
+
+  /** The yaw after turning towards a direction for some seconds. */
+  after(seconds: number, yaw: number): number {
     const target = this.current + wrapAngle(yaw - this.current);
-    this.current = wrapAngle(moveTowards(this.current, target, this.tuning.turnRate * dt));
+    return wrapAngle(moveTowards(this.current, target, this.tuning.turnRate * seconds));
   }
 
   toLocal(worldVector: Vec3): Vec3 {

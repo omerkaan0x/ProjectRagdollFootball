@@ -5,14 +5,16 @@ import type { BalanceMonitor } from '../BalanceMonitor';
 import type { BodySensors } from '../BodySensors';
 import type { Heading } from '../Heading';
 import type { MotionLayer } from '../motion/MotionLayer';
+import type { StrikeController } from '../strike/StrikeController';
 
-export type CharacterStateName = 'balanced' | 'jumping' | 'sliding' | 'fallen' | 'gettingUp';
+export type CharacterStateName = 'balanced' | 'jumping' | 'sliding' | 'fallen' | 'gettingUp' | 'acrobatic';
 
 export interface StateContext {
   readonly ragdoll: Ragdoll;
   readonly sensors: BodySensors;
   readonly balance: BalanceMonitor;
   readonly heading: Heading;
+  readonly strikes: StrikeController;
 }
 
 /** How strongly the body is held up in the current state. All values are 0 to 1. */
@@ -27,6 +29,8 @@ export interface CharacterState {
   readonly layers: readonly MotionLayer[];
   /** Whether the player can walk, turn and shoot. */
   readonly isControllable: boolean;
+  /** Whether a strike that has begun goes on although the player cannot control the body. */
+  readonly finishesStrike?: boolean;
   readonly standProgress: number;
   /** Set while the move itself decides how fast the body goes, instead of the player. */
   readonly ownVelocity?: Vec3;

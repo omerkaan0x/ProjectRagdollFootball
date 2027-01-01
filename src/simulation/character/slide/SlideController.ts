@@ -15,6 +15,8 @@ export interface SlideMotion {
 /** The legs swing forward first. If the body came down at the same time, it would sit on its own foot. */
 const LEAN_SHARE = 0.65;
 const DROP_START = 0.35;
+/** 1 = the grass brakes evenly, more = gently at first. */
+const BRAKING_CURVE = 1.4;
 
 /** Timing and speed of a slide. It does not touch the body; the pelvis drive follows `velocity`. */
 export class SlideController implements SlideMotion {
@@ -41,10 +43,11 @@ export class SlideController implements SlideMotion {
     return this.elapsed >= this.tuning.duration;
   }
 
-  /** Starts fast and is slowed down evenly by the grass. */
+  /** Keeps the speed of the run at first and is then slowed down by the grass, more and more. */
   get velocity(): Vec3 {
-    const progress = clamp(this.elapsed / this.tuning.duration, 0, 1);
-    return scale(this.direction, lerp(this.startSpeed, this.tuning.endSpeed, progress));
+    const { glideTime, duration, endSpeed } = this.tuning;
+    const braking = clamp((this.elapsed - glideTime) / (duration - glideTime), 0, 1);
+    return scale(this.direction, lerp(this.startSpeed, endSpeed, braking ** BRAKING_CURVE));
   }
 
   /** `direction` is a horizontal unit vector. */

@@ -1,6 +1,6 @@
 import type { Vec3 } from '../../../shared/math';
 import type { TouchPose } from '../dribble/TouchPose';
-import type { KickPose } from '../kick/KickPose';
+import type { StrikeSwing } from '../strike/Strike';
 import type { MotionFrame } from './MotionFrame';
 
 /** Read-only facts that motion layers may react to. Vectors are in heading space. */
@@ -12,7 +12,7 @@ export interface MotionContext {
   readonly pelvisHeight: number;
   readonly velocity: Vec3;
   readonly acceleration: Vec3;
-  readonly kick: KickPose | null;
+  readonly strike: StrikeSwing | null;
   readonly touch: TouchPose | null;
   /** The ball while the player dribbles it. */
   readonly ball: Vec3 | null;

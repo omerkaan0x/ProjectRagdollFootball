@@ -1,0 +1,315 @@
+import type { KickTuning } from '../../../config/KickTuning';
+import {
+  ZERO,
+  add,
+  clamp,
+  clampLength,
+  distance,
+  horizontal,
+  rotate,
+  rotationY,
+  smoothstep,
+  sub,
+  type Vec3,
+} from '../../../shared/math';
+import type { Side } from '../../ragdoll/SkeletonDefinition';
+import type { Leap, StrikeKind, StrikePhase, StrikeSwing } from './Strike';
+import type { StrikePlan, StrikePlanner, StrikeWish } from './StrikePlanner';
+import type { StrikeMoment, StrikeStance, StrikeTechnique } from './StrikeTechnique';
+
+export interface StrikeInput extends Omit<StrikeWish, 'kind'> {
+  /** The strike whose button is held, or `null`. */
+  readonly wanted: StrikeKind | null;
+}
+
+/** Seconds before the planned contact from which the ball may be met. */
+const EARLY_CONTACT = 0.1;
+/** Seconds without a plan after which a player stops waiting for the ball. */
+const GIVE_UP_TIME = 0.12;
+/** Metres between the expected and the actual ball up to which the swing still follows it. */
+const MAX_CORRECTION = 0.7;
+/** m/s by which the way to the ball may differ from where the player runs. */
+const MAX_DETOUR = 3;
+/** Seconds in which the leg is drawn back. */
+const DRAW_TIME = 0.2;
+/** m/s at which the player starts to run through instead of drawing the leg back, and at which nothing is left. */
+const WALKING_SPEED = 0.8;
+const RUNNING_SPEED = 2.2;
+
+/** Seconds before it is too late for an overhead kick. */
+const LAST_CHANCE = 0.05;
+/** Seconds by which a jump may start early. Half a tick keeps rounding from delaying it by a whole one. */
+const JUMP_TOLERANCE = 1 / 120;
+
+/** A strike that is under way. */
+interface Strike {
+  readonly technique: StrikeTechnique;
+  readonly side: Side;
+  contact: Vec3;
+  /** Seconds until the ball is met. Negative afterwards. */
+  contactIn: number;
+  /** Seconds from the start of the swing to the contact. */
+  windup: number;
+  /** Whether there is a ball to meet, or the player just swings. */
+  isTracking: boolean;
+}
+
+/**
+ * Timing of a strike: charge while the button is held, choose how to strike when it is released, wait for the ball,
+ * swing. It does not know about physics; `BallStriker` moves the ball.
+ */
+export class StrikeController {
+  private currentPhase: StrikePhase = 'idle';
+  private currentKind: StrikeKind = 'shot';
+  private charge = 0;
+  private strike: Strike | null = null;
+  /** The technique for the case that no ball comes. */
+  private fallback: StrikeTechnique;
+  /** The best plan at the moment, which may still change until the swing starts. */
+  private plan: StrikePlan | null = null;
+  private withoutPlan = 0;
+  /** Seconds since the phase began, and since the leg that is drawn back was chosen. */
+  private elapsed = 0;
+  private drawnFor = 0;
+  /** The button of a strike that is over has not been released yet. */
+  private isHeldOver = false;
+  private pendingLeap: Leap | null = null;
+  private needsJump = false;
+
+  constructor(
+    private readonly tuning: KickTuning,
+    private readonly planner: StrikePlanner,
+  ) {
+    this.fallback = planner.fallback(this.currentKind, 'grounded');
+  }
+
+  get phase(): StrikePhase {
+    return this.currentPhase;
+  }
+
+  get kind(): StrikeKind {
+    return this.currentKind;
+  }
+
+  get power(): number {
+    return this.charge;
+  }
+
+  /** Whether the player is busy preparing or carrying out a strike and therefore looks where they aim. */
+  get isAiming(): boolean {
+    return this.currentPhase === 'charging' || this.currentPhase === 'waiting' || this.currentPhase === 'swinging';
+  }
+
+  /** The ball is still in the air and about to be struck: nobody should trap it on the way. */
+  get isAwaitingFlight(): boolean {
+    return this.currentPhase === 'waiting' && this.technique.name !== 'ground';
+  }
+
+  /** The strike that launches the ball when the body gets close enough, or `null`. */
+  get striking(): { readonly technique: StrikeTechnique; readonly side: Side } | null {
+    const { strike } = this;
+    if (!strike || (this.currentPhase !== 'swinging' && this.currentPhase !== 'recovering')) return null;
+    const isInTime = strike.contactIn <= EARLY_CONTACT + 1e-6 && -strike.contactIn <= strike.technique.timing.lateContact;
+    return isInTime ? strike : null;
+  }
+
+  /** Whether the player should jump now, to be in the air in time. */
+  get wantsJump(): boolean {
+    return this.needsJump;
+  }
+
+  /** Set at the start of a move for which the whole body leaves the ground, until `takeLeap` is called. */
+  get isLeaping(): boolean {
+    return this.pendingLeap !== null;
+  }
+
+  takeLeap(): Leap {
+    const leap = this.pendingLeap ?? { velocity: ZERO, spin: ZERO };
+    this.pendingLeap = null;
+    return leap;
+  }
+
+  /** The direction to face, or `null` when the strike does not care. */
+  facing(aimYaw: number): number | null {
+    return this.isAiming ? this.technique.facing(aimYaw) : null;
+  }
+
+  /** Where to run to get to the ball in time, as close to what the player wants as possible. */
+  course(wanted: Vec3): Vec3 | null {
+    const isOnTheWay = this.currentPhase !== 'swinging' || this.strike!.contactIn > 0;
+    if (!this.isAiming || !isOnTheWay || !this.plan?.course) return null;
+    return add(wanted, clampLength(horizontal(sub(this.plan.course, wanted)), MAX_DETOUR));
+  }
+
+  cancel(): void {
+    this.enter('idle');
+    this.strike = this.plan = this.pendingLeap = null;
+    this.charge = 0;
+    this.needsJump = false;
+  }
+
+  update(input: StrikeInput, dt: number): StrikeSwing | null {
+    this.elapsed += dt;
+    this.drawnFor += dt;
+    this.needsJump = false;
+    switch (this.currentPhase) {
+      case 'idle':
+        this.isHeldOver &&= input.wanted !== null;
+        if (input.wanted && !this.isHeldOver) this.beginCharge(input);
+        return null;
+      case 'charging':
+        this.charge = Math.min(1, this.charge + dt / this.tuning.chargeTime);
+        this.choose(input);
+        this.isHeldOver = input.wanted === this.currentKind;
+        return this.isHeldOver && !this.isLastChance(input) ? this.drawBack(input) : this.release(input);
+      case 'waiting':
+        return this.wait(input, dt);
+      case 'swinging':
+        return this.swing(input, dt);
+      case 'recovering':
+        return this.recover(dt);
+    }
+  }
+
+  private get technique(): StrikeTechnique {
+    return this.strike?.technique ?? this.plan?.technique ?? this.fallback;
+  }
+
+  private get side(): Side {
+    return this.strike?.side ?? this.plan?.side ?? 'right';
+  }
+
+  private enter(phase: StrikePhase): void {
+    this.currentPhase = phase;
+    this.elapsed = 0;
+  }
+
+  private beginCharge({ wanted }: StrikeInput): void {
+    this.cancel();
+    this.currentKind = wanted!;
+    this.drawnFor = 0;
+    this.enter('charging');
+  }
+
+  /** Thinks again about how to strike. Until the button is released this only decides which leg is drawn back. */
+  private choose(input: StrikeInput): void {
+    const { side, currentKind: kind } = this;
+    this.fallback = this.planner.fallback(kind, input.stance.footing);
+    this.plan = this.planner.plan({ ...input, kind }, this.plan);
+    if (this.side !== side) this.drawnFor = 0;
+  }
+
+  /** Whoever jumps for an overhead kick cannot wait any longer: the legs need their time to get up there. */
+  private isLastChance({ stance }: StrikeInput): boolean {
+    if (!this.plan?.technique.leap || stance.footing !== 'airborne') return false;
+    return this.plan.moment.after <= this.plan.technique.timing.minWindup + LAST_CHANCE;
+  }
+
+  private release(input: StrikeInput): StrikeSwing | null {
+    if (!this.plan) return this.beginSwing(input, null);
+    this.withoutPlan = 0;
+    this.enter('waiting');
+    return this.approach(input, this.plan);
+  }
+
+  private wait(input: StrikeInput, dt: number): StrikeSwing | null {
+    this.isHeldOver &&= input.wanted !== null;
+    if (input.wanted && !this.isHeldOver) {
+      this.beginCharge(input);
+      return null;
+    }
+    this.choose(input);
+    if (this.plan) {
+      this.withoutPlan = 0;
+      return this.approach(input, this.plan);
+    }
+    this.withoutPlan += dt;
+    if (this.withoutPlan > GIVE_UP_TIME) this.cancel();
+    return null;
+  }
+
+  /** Jumps or swings when it is time to. */
+  private approach(input: StrikeInput, plan: StrikePlan): StrikeSwing | null {
+    const { technique, moment } = plan;
+    if (moment.after <= technique.timing.windup) return this.beginSwing(input, plan);
+    this.needsJump = isTimeToJump(technique, moment, input.stance);
+    return this.drawBack(input);
+  }
+
+  private beginSwing(input: StrikeInput, plan: StrikePlan | null): StrikeSwing {
+    const { technique } = plan ?? { technique: this.fallback };
+    const side = plan?.side ?? (this.currentKind === 'header' ? 'right' : input.stance.rearFoot);
+    const contactIn = plan?.moment.after ?? technique.timing.windup;
+    const contact = plan?.moment.ball ?? technique.sweetSpots(side)[0];
+    this.strike = { technique, side, contact, contactIn, windup: contactIn, isTracking: plan !== null };
+    if (plan) this.pendingLeap = this.leapFor(plan, input.stance);
+    this.enter('swinging');
+    return this.pose(1);
+  }
+
+  private leapFor({ technique, moment, side }: StrikePlan, stance: StrikeStance): Leap | null {
+    const leap = technique.leap?.(moment, stance, side);
+    if (!leap) return null;
+    const toWorld = rotationY(moment.heading);
+    return { velocity: rotate(toWorld, leap.velocity), spin: rotate(toWorld, leap.spin) };
+  }
+
+  private swing(input: StrikeInput, dt: number): StrikeSwing {
+    const strike = this.strike!;
+    strike.contactIn -= dt;
+    if (strike.contactIn > 0) this.track(strike, input);
+    if (-strike.contactIn >= strike.technique.timing.followThrough - dt / 2) this.enter('recovering');
+    return this.pose(1);
+  }
+
+  /** Keeps the body aimed at the ball, unless something has sent it elsewhere. */
+  private track(strike: Strike, { aimYaw, stance, forecast }: StrikeInput): void {
+    const moment = forecast.moment(strike.contactIn, strike.technique.facing(aimYaw));
+    if (!strike.isTracking) strike.isTracking = strike.technique.fit(moment, stance) !== null;
+    else if (distance(moment.ball, strike.contact) > MAX_CORRECTION) strike.isTracking = false;
+    if (!strike.isTracking) return;
+    strike.contact = moment.ball;
+    this.needsJump = isTimeToJump(strike.technique, moment, stance);
+  }
+
+  private recover(dt: number): StrikeSwing | null {
+    this.strike!.contactIn -= dt;
+    const t = clamp(this.elapsed / this.strike!.technique.timing.recover, 0, 1);
+    const swing = this.pose(1 - smoothstep(0.2, 1, t));
+    if (t >= 1) this.cancel();
+    return swing;
+  }
+
+  /** The leg is only drawn back at low speed; a running player keeps running while charging. */
+  private drawBack({ stance }: StrikeInput): StrikeSwing | null {
+    if (!this.technique.drawsLegBack || stance.footing !== 'grounded') return null;
+    return {
+      name: this.technique.name,
+      side: this.side,
+      contact: this.plan?.moment.ball ?? this.technique.sweetSpots(this.side)[0],
+      power: this.charge,
+      progress: -1,
+      weight: smoothstep(0, DRAW_TIME, this.drawnFor) * (1 - smoothstep(WALKING_SPEED, RUNNING_SPEED, stance.speed)),
+      plantedFor: null,
+    };
+  }
+
+  private pose(weight: number): StrikeSwing {
+    const { technique, side, contact, contactIn, windup } = this.strike!;
+    const { followThrough } = technique.timing;
+    return {
+      name: technique.name,
+      side,
+      contact,
+      power: this.charge,
+      progress: contactIn > 0 ? -contactIn / windup : Math.min(1, -contactIn / followThrough),
+      weight,
+      plantedFor: Math.min(windup - contactIn, windup + followThrough),
+    };
+  }
+}
+
+const isTimeToJump = (technique: StrikeTechnique, moment: StrikeMoment, stance: StrikeStance): boolean => {
+  const lead = technique.jumpLead?.(moment, stance) ?? null;
+  return lead !== null && moment.after - lead < JUMP_TOLERANCE;
+};

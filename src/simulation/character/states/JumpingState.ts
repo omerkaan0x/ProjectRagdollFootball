@@ -21,10 +21,15 @@ export class JumpingState implements CharacterState {
     this.jump.start();
   }
 
-  update({ balance, sensors, ragdoll }: StateContext, _command: PlayerCommand, dt: number): CharacterStateName {
+  exit(): void {
+    this.jump.stop();
+  }
+
+  update({ balance, sensors, ragdoll, strikes }: StateContext, _command: PlayerCommand, dt: number): CharacterStateName {
     balance.update(sensors.blow, sensors.chestUp, dt);
     this.jump.update({ isNearGround: sensors.airTime === 0, verticalSpeed: sensors.velocity.y }, dt);
     if (balance.balance <= 0 || balance.isTilted || this.jump.isStuckInAir) return 'fallen';
+    if (strikes.isLeaping) return 'acrobatic';
     this.push(ragdoll);
     return this.jump.phase === 'finished' ? 'balanced' : 'jumping';
   }

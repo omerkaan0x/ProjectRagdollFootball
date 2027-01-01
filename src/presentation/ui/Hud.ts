@@ -9,6 +9,7 @@ const STATE_LABELS: Record<CharacterStateName, string> = {
   sliding: 'Kayıyor',
   fallen: 'Yerde',
   gettingUp: 'Kalkıyor',
+  acrobatic: 'Röveşata',
 };
 
 export type ControlHint = readonly [key: string, action: string];
@@ -19,9 +20,11 @@ const CONTROLS: readonly ControlHint[] = [
   ['Boşluk', 'Zıpla'],
   ['Sol tık', 'Basılı tut, bırak: şut'],
   ['Sağ tık', 'Basılı tut, bırak: havadan orta'],
+  ['F', 'Basılı tut, bırak: kafa'],
+  ['Havadaki top', 'Tıkla: vole, zıplayıp tıkla: röveşata'],
   ['A / D + şut', 'Falso'],
   ['E', 'Kayarak müdahale'],
-  ['F', 'Kendini at'],
+  ['G', 'Kendini at'],
   ['Fare / Z C', 'Kamera'],
 ];
 

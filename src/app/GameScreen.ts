@@ -8,6 +8,7 @@ import { Hud, type ControlHint } from '../presentation/ui/Hud';
 import { BallView } from '../presentation/views/BallView';
 import { CharacterView, type KitColours } from '../presentation/views/CharacterView';
 import { ColliderView } from '../presentation/views/ColliderView';
+import { GrassSprayView } from '../presentation/views/GrassSprayView';
 import { PitchView } from '../presentation/views/PitchView';
 import { SquadView } from '../presentation/views/SquadView';
 import { ZERO } from '../shared/math';
@@ -48,9 +49,10 @@ export class GameScreen {
     const colliders = new SquadView(({ id }) => new ColliderView(id, footballerSkeleton));
     colliders.visible = false;
     const ball = new BallView(config.ball.radius);
-    stage.scene.add(new PitchView(config.pitch), squad, colliders, ball);
+    const spray = new GrassSprayView();
+    stage.scene.add(new PitchView(config.pitch), squad, colliders, ball, spray);
     const hud = new Hud(container, extraControls);
-    return new GameScreen(stage, hud, [squad, colliders, ball, hud], colliders);
+    return new GameScreen(stage, hud, [squad, colliders, ball, spray, hud], colliders);
   }
 
   get canvas(): HTMLCanvasElement {

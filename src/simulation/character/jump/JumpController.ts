@@ -3,6 +3,9 @@ import { clamp } from '../../../shared/math';
 
 export type JumpPhase = 'crouching' | 'pushing' | 'airborne' | 'landing' | 'finished';
 
+/** `takingOff` lasts from bending the knees until the feet have left the ground. */
+export type Footing = 'grounded' | 'takingOff' | 'airborne';
+
 /** What the jump pose needs to know. */
 export interface JumpMotion {
   readonly phase: JumpPhase;
@@ -43,12 +46,38 @@ export class JumpController implements JumpMotion {
     return this.currentPhase !== 'pushing' && this.currentPhase !== 'airborne';
   }
 
+  get footing(): Footing {
+    switch (this.currentPhase) {
+      case 'crouching':
+      case 'pushing':
+        return 'takingOff';
+      case 'airborne':
+        return 'airborne';
+      default:
+        return 'grounded';
+    }
+  }
+
+  /** Metres that the body will have risen in some seconds, asked while it is taking off. */
+  riseAfter(seconds: number): number {
+    const { crouchTime, pushTime } = this.tuning;
+    const elapsed = this.elapsed + (this.currentPhase === 'pushing' ? crouchTime : 0) + seconds;
+    const pushed = clamp(elapsed - crouchTime, 0, pushTime);
+    const flown = Math.max(0, elapsed - crouchTime - pushTime);
+    return (this.launchSpeed * pushed ** 2) / (2 * pushTime) + this.launchSpeed * flown - (this.gravity * flown ** 2) / 2;
+  }
+
   get isStuckInAir(): boolean {
     return this.currentPhase === 'airborne' && this.elapsed > this.tuning.maxAirTime;
   }
 
   start(): void {
     this.enter('crouching');
+  }
+
+  /** Whatever happens next, the jump is over. */
+  stop(): void {
+    this.enter('finished');
   }
 
   update({ isNearGround, verticalSpeed }: JumpInput, dt: number): void {

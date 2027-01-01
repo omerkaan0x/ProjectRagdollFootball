@@ -1,3 +1,4 @@
+import { createAcrobaticsTuning, type AcrobaticsTuning } from './AcrobaticsTuning';
 import { createDribbleTuning, type DribbleTuning } from './DribbleTuning';
 import { createJumpTuning, type JumpTuning } from './JumpTuning';
 import { createKickTuning, type KickTuning } from './KickTuning';
@@ -15,6 +16,7 @@ export interface GameConfig {
   readonly jump: JumpTuning;
   readonly slide: SlideTuning;
   readonly kick: KickTuning;
+  readonly acrobatics: AcrobaticsTuning;
   readonly dribble: DribbleTuning;
   readonly ball: BallTuning;
   readonly pitch: PitchTuning;
@@ -27,6 +29,7 @@ export const createGameConfig = (): GameConfig => ({
   jump: createJumpTuning(),
   slide: createSlideTuning(),
   kick: createKickTuning(),
+  acrobatics: createAcrobaticsTuning(),
   dribble: createDribbleTuning(),
   ball: createBallTuning(),
   pitch: createPitchTuning(),

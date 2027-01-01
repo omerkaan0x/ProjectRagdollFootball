@@ -64,7 +64,9 @@ src/
   simulation/         Oyunun kendisi. Three.js ve tarayıcı bilmez; sunucuda da çalışır.
     physics/          Fizik arayüzleri; jolt/ bunların tek uygulaması
     ragdoll/          İskelet, eklem sınırları, kas güçleri
-    character/        Durumlar, denge, yürüyüş, zıplama, kayma, top sürme, şut ve orta
+    character/        Durumlar, denge, yürüyüş, zıplama, kayma, top sürme
+      strike/         Topa vuruş: techniques/ içinde yerden şut, vole, röveşata ve kafa
+      motion/         Hareketler; strikes/ içinde her vuruşun görünüşü
     rules/            Oyuncular arasında olanlar: çarpışma, sıkışma, kayarak müdahale
     ball/  pitch/
   prediction/         Kendi oyuncunu ve topu tarayıcıda önden hesaplar, sunucuya göre düzeltir
@@ -82,11 +84,24 @@ tests/
 Ham dosya ve oyuna giden kopyası aynı alt klasörde durur:
 `assets-source/models/characters/footballer/` -> `public/assets/models/characters/footballer/`.
 
+## Vuruşlar
+
+Farenin tuşları ayakla (sol: şut, sağ: aşırtma), **F** kafayla vurur. Tuş basılıyken güç dolar, vuruş tuş **bırakılınca** seçilir:
+
+1. `BallFlight` topun önündeki 0,8 saniyelik yolunu hesaplar, `StrikeForecast` bunu oyuncunun o anda duracağı yere göre verir.
+2. Her `StrikeTechnique` o yolun her anına ne kadar uyduğunu söyler: top nerede, hangi ayağa yakın, oyuncu havada mı.
+3. `StrikePlanner` en uygun tekniği, ayağı ve anı seçer. Gerekirse oyuncu topa doğru bir iki adım atar; topa hiçbir
+   gizli kuvvet uygulanmaz. Kendi gövdesinin önünü kestiği topları eler.
+4. `StrikeController` o anı bekler ve savurur; aynı adlı `StrikeMotion` bunu harekete çevirir, `BallStriker` ayak veya
+   kafa topa değince topu yollar.
+
+Vuruş hızları `src/config/KickTuning.ts` içinde.
+
 ## Kod kuralları
 
 - **Tek sorumluluk:** Her sınıf tek iş yapar; bağımlılıklarını dışarıdan alır.
 - **Genişletme:** Yeni hareket = yeni `MotionLayer`. Yeni durum = yeni `CharacterState`. Oyuncular arasında yeni
-  bir kural = yeni `MatchRule`. Yeni oyuncu kaynağı (bot, ağ) = yeni `InputSource`. Mevcut sınıflar değişmez.
+  bir kural = yeni `MatchRule`. Yeni vuruş = yeni `StrikeTechnique` + `StrikeMotion`. Yeni oyuncu kaynağı (bot, ağ) = yeni `InputSource`. Mevcut sınıflar değişmez.
 - **Bağımlılık yönü:** `app -> presentation / input / network / prediction -> simulation -> config / shared` ve
   `server -> network -> room -> simulation`. Tarayıcı kodu sunucuyu, sunucu da görüntü kodunu bilmez.
   `tests/architecture` bu yönü denetler.

@@ -36,6 +36,20 @@ test.each([0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4])('slides feet first an
   expect(speedOf(driver)).toBeGreaterThan(5.5);
 });
 
+test('a slide keeps the speed of the run, goes far and ends in a run', async () => {
+  const driver = await slideAtSprint();
+  const start = driver.part('pelvis').position.z;
+  driver.run(0.1, SPRINT);
+  driver.run(0.25, SPRINT, () => expect(speedOf(driver)).toBeGreaterThan(7.5));
+  driver.run(0.6, SPRINT, () => expect(speedOf(driver)).toBeGreaterThan(3));
+  expect(driver.part('pelvis').position.z - start).toBeGreaterThan(5.5);
+  // Getting up does not stop the player either.
+  driver.run(0.8, SPRINT, () => expect(speedOf(driver)).toBeGreaterThan(1.8));
+  expect(driver.player.state).toBe('balanced');
+  driver.run(0.4, SPRINT);
+  expect(speedOf(driver)).toBeGreaterThan(5.5);
+});
+
 test('a player who stands still can slide as well', async () => {
   const driver = await MatchDriver.create();
   driver.run(0.5);

@@ -5,6 +5,7 @@ import { ByteWriter } from '../../src/network/codec/ByteWriter';
 import { readAngle, readRotation, writeAngle, writeRotation } from '../../src/network/codec/quantize';
 import { SnapshotCodec } from '../../src/network/codec/SnapshotCodec';
 import { conjugate, distance, multiply, normalizeQuat, quat, vec3, type Quat } from '../../src/shared/math';
+import type { CharacterStateName } from '../../src/simulation/character/states/CharacterState';
 import { createMatch } from '../../src/simulation/createMatch';
 import { IDLE_COMMAND } from '../../src/simulation/PlayerCommand';
 import { footballerSkeleton } from '../../src/simulation/ragdoll/footballerSkeleton';
@@ -14,6 +15,16 @@ const codec = new SnapshotCodec(footballerSkeleton);
 const degreesBetween = (a: Quat, b: Quat): number => {
   const { x, y, z } = multiply(conjugate(a), b);
   return (2 * Math.asin(Math.min(1, Math.hypot(x, y, z))) * 180) / Math.PI;
+};
+
+/** All of them: the compiler complains when one is missing. */
+const STATES: Readonly<Record<CharacterStateName, true>> = {
+  balanced: true,
+  jumping: true,
+  sliding: true,
+  acrobatic: true,
+  fallen: true,
+  gettingUp: true,
 };
 
 /** Six players who run, shoot, jump and fall. */
@@ -30,12 +41,20 @@ const playWildMatch = async (onSnapshot: (snapshot: ReturnType<typeof codec.deco
     const commands = spawns.map(({ id, yaw }, index) => {
       const move = vec3(Math.sin(tick / 40 + index), 0, Math.cos(yaw) * 0.8);
       const command = { ...IDLE_COMMAND, move, aimYaw: yaw, sprint: index < 3, shoot: tick % 60 < 40 };
-      return [id, { ...command, jump: tick === 50 + index * 9, slide: index === 1 && tick === 90, dive: index === 4 && tick === 100 }] as const;
+      return [id, { ...command, jump: tick === 50 + index * 9, slide: index === 1 && tick === 150, dive: index === 4 && tick === 170 }] as const;
     });
     match.step(new Map(commands));
     if (tick % 5 === 0) onSnapshot(match.snapshot());
   }
 };
+
+test.each(Object.keys(STATES) as CharacterStateName[])('keeps the state "%s"', async (state) => {
+  const match = await createMatch(createGameConfig(), [{ id: '1', team: 'home', position: vec3(0, 0, 0), yaw: 0 }]);
+  onTestFinished(() => match.dispose());
+  const snapshot = match.snapshot();
+  const characters = snapshot.characters.map((character) => ({ ...character, state }));
+  expect(codec.decode(codec.encode({ ...snapshot, characters })).characters[0]!.state).toBe(state);
+});
 
 test('a decoded match looks the same as the original', async () => {
   const states = new Set<string>();

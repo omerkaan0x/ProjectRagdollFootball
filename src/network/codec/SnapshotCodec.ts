@@ -19,7 +19,7 @@ import {
 } from './quantize';
 
 /** Raise this with every change of the format. */
-const FORMAT_VERSION = 3;
+const FORMAT_VERSION = 4;
 
 const STATE_CODES: Readonly<Record<CharacterStateName, number>> = {
   balanced: 0,
@@ -27,6 +27,7 @@ const STATE_CODES: Readonly<Record<CharacterStateName, number>> = {
   sliding: 2,
   fallen: 3,
   gettingUp: 4,
+  acrobatic: 5,
 };
 const STATE_NAMES = Object.keys(STATE_CODES) as CharacterStateName[];
 const NOBODY = 255;

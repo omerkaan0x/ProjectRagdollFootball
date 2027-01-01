@@ -39,8 +39,10 @@ export class VelocityPlanner {
     return this.isMoving ? add(ramp, scale(this.target, seconds - rampTime)) : ramp;
   }
 
-  reset(): void {
-    this.current = this.target = ZERO;
+  /** Starts again from the velocity that the body has at the moment. */
+  reset(velocity: Vec3 = ZERO): void {
+    this.current = velocity;
+    this.target = ZERO;
   }
 
   /** `course` replaces the requested velocity for now, without changing what the player wants. */

@@ -28,9 +28,10 @@ export class BalancedState implements CharacterState {
       return 'fallen';
     }
     if (balance.balance <= 0 || balance.isTilted) return 'fallen';
+    if (context.strikes.isLeaping) return 'acrobatic';
     if (this.isAirborne(context)) return 'balanced';
     if (command.slide) return 'sliding';
-    return command.jump ? 'jumping' : 'balanced';
+    return command.jump || context.strikes.wantsJump ? 'jumping' : 'balanced';
   }
 
   strength(context: StateContext): BodyStrength {

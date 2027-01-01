@@ -11,6 +11,7 @@ import type { BodySensors } from './BodySensors';
 import { yawOf, type Heading } from './Heading';
 import type { GaitClock } from './motion/GaitClock';
 import type { PoseComposer } from './motion/PoseComposer';
+import type { StrikeController } from './strike/StrikeController';
 import type { CharacterStateMachine } from './states/CharacterStateMachine';
 import type { StateContext } from './states/CharacterState';
 import type { VelocityPlanner } from './VelocityPlanner';
@@ -25,12 +26,16 @@ export interface CharacterParts {
   readonly states: CharacterStateMachine;
   readonly composer: PoseComposer;
   readonly ballHandler: BallHandler;
+  readonly strikes: StrikeController;
 }
 
 /** Height of a unit vector along the spine above which somebody is not lying or falling. */
 const UPRIGHT = 0.6;
 
-const NO_BALL_POSE: BallPose = { kick: null, touch: null, ball: null };
+/** How much faster a body turns in the air than one that stands on its feet. */
+const SPIN_IN_AIR = 1.7;
+
+const NO_BALL_POSE: BallPose = { strike: null, touch: null, ball: null };
 
 /** Connects input, body state and motion. The behaviour itself lives in the injected parts. */
 export class FootballCharacter {
@@ -53,8 +58,7 @@ export class FootballCharacter {
     states.update(this.stateContext, command, dt);
     gait.advance(length(horizontal(sensors.velocity)), dt);
 
-    const ballPose = states.current.isControllable ? this.control(command, ball, dt) : this.loseControl(ball);
-    this.move(ballPose, dt);
+    this.move(this.useBall(command, ball, dt), dt);
   }
 
   /** Whether the player can walk, turn and use the ball at the moment. */
@@ -83,6 +87,11 @@ export class FootballCharacter {
   /** The velocity of the body a moment ago, which a collision has not changed yet. */
   get velocityBefore(): Vec3 {
     return this.parts.sensors.blow.velocityBefore;
+  }
+
+  /** Whether the player has been running fast for so long that a collision cannot be caught any more. */
+  get isAtFullPace(): boolean {
+    return this.parts.sensors.blow.runUp >= 1;
   }
 
   /** How often the player has touched or shot the ball so far. */
@@ -126,9 +135,15 @@ export class FootballCharacter {
     return this.parts;
   }
 
+  private useBall(command: PlayerCommand, ball: RigidBody, dt: number): BallPose {
+    const { current } = this.parts.states;
+    if (current.isControllable) return this.control(command, ball, dt);
+    return current.finishesStrike ? this.finishStrike(command, ball, dt) : this.loseControl(ball);
+  }
+
   private control(command: PlayerCommand, ball: RigidBody, dt: number): BallPose {
     const { planner, ballHandler } = this.parts;
-    planner.update(command, ballHandler.course(ball), dt);
+    planner.update(command, ballHandler.course(ball, planner.wanted), dt);
     this.turn(command, ball, dt);
     return ballHandler.update(command, ball, dt);
   }
@@ -136,12 +151,19 @@ export class FootballCharacter {
   private turn(command: PlayerCommand, ball: RigidBody, dt: number): void {
     const { heading, ballHandler } = this.parts;
     const moveYaw = length(command.move) > 0.1 ? yawOf(command.move) : heading.yaw;
-    const yaw = ballHandler.isShooting ? command.aimYaw : (ballHandler.facing(ball) ?? moveYaw);
-    heading.turnTowards(yaw, dt);
+    heading.turnTowards(ballHandler.facing(ball, command.aimYaw) ?? moveYaw, dt);
+  }
+
+  /** The body still turns and strikes, but the player cannot run any more. */
+  private finishStrike(command: PlayerCommand, ball: RigidBody, dt: number): BallPose {
+    const { heading, planner, strikes, ballHandler } = this.parts;
+    planner.reset();
+    heading.turnTowards(strikes.facing(command.aimYaw) ?? heading.yaw, dt * SPIN_IN_AIR);
+    return ballHandler.finishStrike(command, ball, dt);
   }
 
   private loseControl(ball: RigidBody): BallPose {
-    this.parts.planner.reset();
+    this.parts.planner.reset(this.parts.states.current.ownVelocity);
     this.parts.ballHandler.cancel(ball);
     return NO_BALL_POSE;
   }

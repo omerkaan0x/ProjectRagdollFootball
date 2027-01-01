@@ -35,6 +35,17 @@ test('the left button shoots and the right one lobs, each until it is let go', (
   expect(input.sample(0)).toMatchObject({ shoot: true, lob: false });
 });
 
+test('F heads for as long as it is held, G dives once per press', () => {
+  const input = createInput();
+  pressKey('KeyF');
+  expect(input.sample(0)).toMatchObject({ head: true, shoot: false, dive: false });
+  expect(input.sample(0).head).toBe(true);
+  fire('keyup', { code: 'KeyF' });
+  pressKey('KeyG');
+  expect(input.sample(0)).toMatchObject({ head: false, dive: true });
+  expect(input.sample(0).dive).toBe(false);
+});
+
 test('E slides once per press and does not turn the camera', () => {
   const input = createInput();
   pressKey('KeyE');

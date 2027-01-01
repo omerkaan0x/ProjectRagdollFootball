@@ -26,7 +26,8 @@ export class KeyboardMouseInput implements InputSource {
 
   constructor(
     canvas: HTMLCanvasElement,
-    private readonly onReset: () => void = () => undefined,
+    /** What other keys do, by key code. They have nothing to do with the player. */
+    private readonly shortcuts: Readonly<Record<string, () => void>> = {},
   ) {
     this.mouse = new MouseCapture(canvas);
     addEventListener('keydown', (event) => this.handleKeyDown(event));
@@ -56,10 +57,11 @@ export class KeyboardMouseInput implements InputSource {
       sprint: this.isActive('ShiftLeft', 'ShiftRight'),
       shoot: this.isActive('MouseLeft'),
       lob: this.isActive('MouseRight'),
+      head: this.isActive('KeyF'),
       // A press, not a hold: keeping the key down must not bounce the player.
       jump: this.pressed.has('Space'),
       slide: this.pressed.has('KeyE'),
-      dive: this.pressed.has('KeyF'),
+      dive: this.pressed.has('KeyG'),
       aimYaw,
     };
     this.pressed.clear();
@@ -98,7 +100,7 @@ export class KeyboardMouseInput implements InputSource {
     if (this.isPaused || event.target instanceof HTMLInputElement) return;
     if (GAME_KEYS.has(event.code)) event.preventDefault();
     if (event.repeat) return;
-    if (event.code === 'KeyR') this.onReset();
+    this.shortcuts[event.code]?.();
     this.press(event.code);
   }
 

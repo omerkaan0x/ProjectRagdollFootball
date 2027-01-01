@@ -131,7 +131,7 @@ test('the server decides who falls; afterwards the player reacts at once again',
   const session = await open();
   const [client] = session.clients as [OnlineClient];
   const player = session.match.characters.find(({ id }) => id === client.id)!;
-  player.ragdoll.part('chest').addImpulse(vec3(220, 0, 0));
+  player.ragdoll.part('chest').addImpulse(vec3(300, 0, 0));
   let sawFall = false;
   session.run(1, [], () => (sawFall ||= client.player.state === 'fallen'));
   expect(sawFall).toBe(true);

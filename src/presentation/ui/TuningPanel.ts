@@ -28,13 +28,15 @@ export class TuningPanel {
 
     movement.add(jump, 'height', 0.2, 1).name('Zıplama yüksekliği (m)');
     movement.add(slide, 'boost', 0, 4).name('Kayma hızlanması (m/s)');
-    movement.add(slide, 'duration', 0.4, 1.4).name('Kayma süresi (sn)');
+    movement.add(slide, 'duration', 0.4, 1.6).name('Kayma süresi (sn)');
+    movement.add(slide, 'glideTime', 0, 1).name('Kaymada hızı koruma (sn)');
 
     const balance = gui.addFolder('Denge');
     balance.add(ragdoll.drive, 'uprightTorque', 100, 2000).name('Dik durma gücü');
     balance.add(ragdoll.drive, 'moveForce', 300, 2500).name('Hareket gücü');
-    balance.add(ragdoll.balance, 'knockdownImpact', 2.5, 8).name('Dururken devrilme (m/s)');
-    balance.add(ragdoll.balance, 'runningKnockdownImpact', 2.5, 8).name('Koşarken devrilme (m/s)');
+    balance.add(ragdoll.balance, 'runUpTime', 0, 2.5).name('Düşmek için hızlı koşu (sn)');
+    balance.add(ragdoll.balance, 'knockdownImpact', 2.5, 12).name('Normalde devrilme (m/s)');
+    balance.add(ragdoll.balance, 'runningKnockdownImpact', 2.5, 8).name('Uzun koşuda devrilme (m/s)');
     balance.add(ragdoll.balance, 'crashSpeed', 2, 8).name('Çarpışma hızı (m/s)');
     balance.add(ragdoll.balance, 'squeezeTime', 0.1, 2).name('Sıkışınca düşme (sn)');
     balance.add(ragdoll.balance, 'staggerStrength', 0.05, 1).name('Sersemken güç');
@@ -43,10 +45,14 @@ export class TuningPanel {
     balance.add(ragdoll.fall, 'getUpTime', 0.4, 2.5).name('Kalkma süresi (sn)');
 
     const shooting = gui.addFolder('Şut ve top');
-    shooting.add(kick.shot, 'maxSpeed', 12, 45).name('En yüksek şut hızı');
-    shooting.add(kick.shot, 'maxLoft', 0, 45).name('Şut yüksekliği (°)');
-    shooting.add(kick.lob, 'maxSpeed', 10, 25).name('En yüksek orta hızı');
-    shooting.add(kick.lob, 'maxLoft', 25, 65).name('Orta yüksekliği (°)');
+    shooting.add(kick.ground.shot, 'maxSpeed', 12, 45).name('En yüksek şut hızı');
+    shooting.add(kick.ground.shot, 'maxLoft', 0, 45).name('Şut yüksekliği (°)');
+    shooting.add(kick.ground.lob, 'maxSpeed', 10, 25).name('En yüksek orta hızı');
+    shooting.add(kick.ground.lob, 'maxLoft', 25, 65).name('Orta yüksekliği (°)');
+    shooting.add(kick.volley.shot, 'maxSpeed', 12, 45).name('En yüksek vole hızı');
+    shooting.add(kick.bicycle.shot, 'maxSpeed', 12, 45).name('En yüksek röveşata hızı');
+    shooting.add(kick.header, 'maxSpeed', 8, 30).name('En yüksek kafa hızı');
+    shooting.add(kick, 'patience', 0.2, 1.2).name('Havadaki topu bekleme (sn)');
     shooting.add(kick, 'curlSpin', 0, 120).name('Falso dönüşü');
     shooting.add(ball, 'magnus', 0, 0.01).name('Falso etkisi');
 

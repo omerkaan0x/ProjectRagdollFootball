@@ -1,5 +1,5 @@
 import type { BalanceTuning } from '../../config/RagdollTuning';
-import { clamp, degrees, length, lerp, smoothstep, type Vec3 } from '../../shared/math';
+import { clamp, degrees, length, lerp, type Vec3 } from '../../shared/math';
 
 /** What happened to the body during the last moments. */
 export interface Blow {
@@ -7,6 +7,8 @@ export interface Blow {
   readonly impact: Vec3;
   /** Velocity in m/s just before. */
   readonly velocityBefore: Vec3;
+  /** 0 = standing or just started to run, 1 = after a full run-up. */
+  readonly runUp: number;
 }
 
 /** Decides how steady a player is. Hits take balance away; time gives it back. */
@@ -39,10 +41,9 @@ export class BalanceMonitor {
   }
 
   /** How bad a blow is: 0 = nothing special, 1 = enough to knock the player over. */
-  shockOf({ impact, velocityBefore }: Blow): number {
-    const { ignoredImpact, knockdownImpact, runningKnockdownImpact, steadySpeed, runningSpeed } = this.tuning;
-    const running = smoothstep(steadySpeed, runningSpeed, length(velocityBefore));
-    const limit = lerp(knockdownImpact, runningKnockdownImpact, running);
+  shockOf({ impact, runUp }: Blow): number {
+    const { ignoredImpact, knockdownImpact, runningKnockdownImpact } = this.tuning;
+    const limit = runUp < 1 ? knockdownImpact : runningKnockdownImpact;
     return Math.max(0, (length(impact) - ignoredImpact) / (limit - ignoredImpact));
   }
 

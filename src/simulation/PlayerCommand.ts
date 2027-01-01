@@ -5,13 +5,16 @@ export interface PlayerCommand {
   /** World-space direction with a length of 0 to 1. */
   readonly move: Vec3;
   readonly sprint: boolean;
-  /** Held to charge, released to shoot. */
+  /** Held to charge, released to shoot. The ball decides how: along the ground, as a volley or overhead. */
   readonly shoot: boolean;
   /** Like `shoot`, but sends the ball high through the air. */
   readonly lob: boolean;
+  /** Like `shoot`, but with the head. */
+  readonly head: boolean;
   readonly jump: boolean;
   /** Slides feet first in the direction the player is facing. */
   readonly slide: boolean;
+  /** Falls over on purpose. */
   readonly dive: boolean;
   /** World yaw in radians. 0 looks along +Z. */
   readonly aimYaw: number;
@@ -22,6 +25,7 @@ export const IDLE_COMMAND: PlayerCommand = {
   sprint: false,
   shoot: false,
   lob: false,
+  head: false,
   jump: false,
   slide: false,
   dive: false,

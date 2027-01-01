@@ -7,6 +7,7 @@ import {
   conjugate,
   cross,
   fromBasis,
+  fromUnitVectors,
   length,
   multiply,
   normalize,
@@ -51,8 +52,9 @@ export class LegIkSolver {
       (upperLength + lowerLength) * MAX_EXTENSION,
     );
     const direction = normalize(toAnkle, vec3(0, -1, 0));
-    const forward = rotate(headingRotation, UNIT_Z);
-    const kneeAxis = normalize(cross(forward, direction), rotate(headingRotation, UNIT_X));
+    const kneeAxis = target.swingsFreely
+      ? freeKneeAxis(direction, pelvis.rotation)
+      : normalize(cross(rotate(headingRotation, UNIT_Z), direction), rotate(headingRotation, UNIT_X));
 
     const hipAngle = Math.acos(
       clamp((upperLength ** 2 + reach ** 2 - lowerLength ** 2) / (2 * upperLength * reach), -1, 1),
@@ -64,7 +66,7 @@ export class LegIkSolver {
     const thighDirection = rotate(axisAngle(kneeAxis, -hipAngle), direction);
     const thigh = this.alignLimb(thighDirection, kneeAxis);
     const shin = multiply(thigh, rotationX(kneeAngle));
-    const foot = multiply(headingRotation, rotationX(target.pitch));
+    const foot = multiply(target.swingsFreely ? shin : headingRotation, rotationX(target.pitch));
 
     return {
       hip: multiply(conjugate(pelvis.rotation), thigh),
@@ -79,3 +81,7 @@ export class LegIkSolver {
     return fromBasis(kneeAxis, up, cross(kneeAxis, up));
   }
 }
+
+/** The hip swings the hanging leg to the side it is needed on without twisting it, and the knee turns along. */
+const freeKneeAxis = (direction: Vec3, pelvis: Quat): Vec3 =>
+  rotate(multiply(fromUnitVectors(rotate(pelvis, vec3(0, -1, 0)), direction), pelvis), UNIT_X);

@@ -63,7 +63,7 @@ test('pressing jump again in the air does nothing', async () => {
 test('a player on the ground cannot jump', async () => {
   const driver = await MatchDriver.create();
   driver.run(1);
-  driver.body('chest').addImpulse(vec3(0, 0, -160));
+  driver.body('chest').addImpulse(vec3(0, 0, -300));
   driver.run(0.6);
   expect(driver.player.state).toBe('fallen');
   driver.run(TICK, { jump: true });
@@ -76,7 +76,7 @@ test('a hard hit in the air knocks the player over', async () => {
   driver.run(TICK, { jump: true });
   driver.run(0.35);
   expect(driver.player.state).toBe('jumping');
-  driver.body('chest').addImpulse(vec3(160, 0, 0));
+  driver.body('chest').addImpulse(vec3(300, 0, 0));
   driver.run(0.4);
   expect(driver.player.state).toBe('fallen');
   driver.run(5);

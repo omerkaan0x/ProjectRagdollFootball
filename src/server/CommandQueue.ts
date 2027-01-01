@@ -79,11 +79,13 @@ export class CommandQueue {
     const { sequence, command } = taken.at(-1)!;
     this.lastSequence = sequence;
     this.held = { ...command, jump: false, slide: false, dive: false };
-    const isPressed = (key: 'shoot' | 'lob' | 'jump' | 'slide' | 'dive'): boolean => taken.some((entry) => entry.command[key]);
+    const isPressed = (key: 'shoot' | 'lob' | 'head' | 'jump' | 'slide' | 'dive'): boolean =>
+      taken.some((entry) => entry.command[key]);
     return {
       ...command,
       shoot: isPressed('shoot'),
       lob: isPressed('lob'),
+      head: isPressed('head'),
       jump: isPressed('jump'),
       slide: isPressed('slide'),
       dive: isPressed('dive'),

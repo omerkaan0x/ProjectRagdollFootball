@@ -18,6 +18,7 @@ import {
 import type { Ragdoll } from '../ragdoll/Ragdoll';
 import type { LegMeasurements } from '../ragdoll/SkeletonDefinition';
 import type { Blow } from './BalanceMonitor';
+import type { RunUp } from './RunUp';
 
 const VELOCITY_SMOOTHING = 18;
 const ACCELERATION_SMOOTHING = 8;
@@ -33,12 +34,14 @@ export class BodySensors {
   /** Smoothed velocity of the pelvis. */
   velocity: Vec3 = ZERO;
   acceleration: Vec3 = ZERO;
+  /** m/s of the pelvis, not smoothed. Positive is up. */
+  verticalSpeed = 0;
   chestUp: Vec3 = UNIT_Y;
   /**
    * What others and obstacles have done to the velocity of the torso during the last moments. Without the
    * vertical part, which comes from steps, jumps and landings.
    */
-  blow: Blow = { impact: ZERO, velocityBefore: ZERO };
+  blow: Blow = { impact: ZERO, velocityBefore: ZERO, runUp: 0 };
   /** Seconds since a foot was last near the ground. */
   airTime = 0;
 
@@ -48,6 +51,9 @@ export class BodySensors {
   constructor(
     private readonly ragdoll: Ragdoll,
     private readonly leg: LegMeasurements,
+    /** Height of the pelvis of somebody who stands. */
+    readonly standingHeight: number,
+    private readonly runUp: RunUp,
   ) {
     this.pelvis = this.readPelvis();
     this.torsoVelocities = [this.readTorsoVelocity()];
@@ -56,16 +62,15 @@ export class BodySensors {
   /** `course` is the velocity that the player has been trying to reach. */
   update(course: Vec3, dt: number): void {
     this.pelvis = this.readPelvis();
-    const velocity = lerpVec(
-      this.velocity,
-      this.ragdoll.part('pelvis').linearVelocity(),
-      dampFactor(VELOCITY_SMOOTHING, dt),
-    );
+    const pelvisVelocity = this.ragdoll.part('pelvis').linearVelocity();
+    this.verticalSpeed = pelvisVelocity.y;
+    const velocity = lerpVec(this.velocity, pelvisVelocity, dampFactor(VELOCITY_SMOOTHING, dt));
     const acceleration = horizontal(scale(sub(velocity, this.velocity), 1 / dt));
     this.acceleration = lerpVec(this.acceleration, acceleration, dampFactor(ACCELERATION_SMOOTHING, dt));
     this.velocity = velocity;
     this.chestUp = rotate(this.ragdoll.part('chest').rotation(), UNIT_Y);
 
+    this.runUp.update(length(horizontal(velocity)), dt);
     this.blow = this.measureBlow(course);
 
     const lowestAnkle = Math.min(this.ragdoll.part('footL').position().y, this.ragdoll.part('footR').position().y);
@@ -86,7 +91,7 @@ export class BodySensors {
     // Players speed up, turn and stop themselves: whatever brings them closer to their course is no blow.
     const missing = sub(course, before);
     const wanted = clamp(dot(change, normalize(missing)), 0, length(missing));
-    return { impact: sub(change, scale(normalize(missing), wanted)), velocityBefore: before };
+    return { impact: sub(change, scale(normalize(missing), wanted)), velocityBefore: before, runUp: this.runUp.share };
   }
 
   private readTorsoVelocity(): Vec3 {

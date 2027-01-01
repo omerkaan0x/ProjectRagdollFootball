@@ -12,6 +12,7 @@ const COMMAND: PlayerCommand = {
   jump: true,
   slide: true,
   dive: false,
+  head: false,
   aimYaw: 1.2,
 };
 
