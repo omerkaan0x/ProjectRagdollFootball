@@ -84,6 +84,7 @@ test('a decoded match looks the same as the original', async () => {
       expect(character.balance).toBeCloseTo(source.balance, 1);
       expect(character.shotPower).toBeCloseTo(source.shotPower, 1);
       expect(Math.cos(character.heading - source.heading)).toBeGreaterThan(0.99999);
+      expect(Math.cos((character.stride - source.stride) * 2 * Math.PI)).toBeGreaterThan(0.99999);
       worstPelvis = Math.max(worstPelvis, distance(character.parts[0]!.position, source.parts[0]!.position));
       character.parts.forEach((part, partIndex) => {
         worstAngle = Math.max(worstAngle, degreesBetween(part.rotation, source.parts[partIndex]!.rotation));

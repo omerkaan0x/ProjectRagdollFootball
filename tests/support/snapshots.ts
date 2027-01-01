@@ -8,6 +8,7 @@ export const characterAt = (id: string, x: number): CharacterSnapshot => ({
   balance: 1,
   shotPower: 0,
   heading: 0,
+  stride: 0,
   parts: [{ position: vec3(x, 0, 0), rotation: IDENTITY }],
 });
 

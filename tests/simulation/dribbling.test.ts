@@ -130,3 +130,18 @@ test('the predicted roll matches the simulated ball', async () => {
   expect(roll.distance(roll.speedToCover(2, 0.6), 0.6)).toBeCloseTo(2, 5);
   expect(roll.stoppingDistance(roll.speedToStopAfter(0.6))).toBeCloseTo(0.6, 1);
 });
+
+test.each([
+  ['switches between W, A and D', [0, 90, 0, -90, 0, 90, -90, 0]],
+  ['turns all the way round and back', [0, 135, -90, 180, 45, -135, 0, 180]],
+])('a sprinting player who %s does not lose the ball', async (_name, ways) => {
+  for (const moment of [0, 0.1, 0.2, 0.3, 0.4]) {
+    const driver = await createDribbler();
+    driver.run(0.8, { move: FORWARD, sprint: true });
+    let furthest = 0;
+    for (const way of ways) {
+      driver.run(0.35 + moment, { move: towards(way), sprint: true }, () => (furthest = Math.max(furthest, ballGap(driver))));
+    }
+    expect(furthest).toBeLessThan(1.7);
+  }
+});

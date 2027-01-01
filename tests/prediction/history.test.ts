@@ -5,7 +5,7 @@ import { ZERO, vec3 } from '../../src/shared/math';
 
 const recordOf = (sequence: number): PredictionRecord => {
   const nothing = { value: ZERO, corrections: ZERO };
-  return { sequence, player: nothing, isControllable: true, ball: nothing, ballVelocity: nothing, ballSpin: nothing };
+  return { sequence, player: nothing, stride: { value: 0, corrections: 0 }, isControllable: true, ball: nothing, ballVelocity: nothing, ballSpin: nothing };
 };
 
 test('a correction also counts for predictions from before it', () => {

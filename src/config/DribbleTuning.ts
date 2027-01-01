@@ -10,6 +10,8 @@ export interface DribbleTuning {
   tolerance: number;
   /** m/s by which the player may leave the requested course to stay with the ball. */
   followSpeed: number;
+  /** The same while the ball has to be fetched before the player can go on. */
+  fetchSpeed: number;
   /** Longest time in seconds that a turn or stop waits for a foot to control the ball first. */
   turnPatience: number;
   /** Seconds a foot takes to get to the ball when it is in a hurry. */
@@ -33,7 +35,8 @@ export const createDribbleTuning = (): DribbleTuning => ({
   sprintSteps: 3,
   tolerance: 0.3,
   followSpeed: 2,
-  turnPatience: 0.45,
+  fetchSpeed: 4,
+  turnPatience: 0.8,
   reachTime: 0.13,
   minReachTime: 0.06,
   recoverTime: 0.16,

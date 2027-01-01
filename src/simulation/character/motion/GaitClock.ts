@@ -18,6 +18,11 @@ export class GaitClock {
     return this.currentQuickness;
   }
 
+  /** Makes up for a difference to another clock, in strides. */
+  shift(strides: number): void {
+    this.currentPhase = (((this.currentPhase + strides) % 1) + 1) % 1;
+  }
+
   /** Seconds until a swinging foot lands. 0 while the foot is on the ground. */
   swingTimeLeft(side: Side, speed: number): number {
     const phase = phaseOf(side, this.currentPhase);

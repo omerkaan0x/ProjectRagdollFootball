@@ -65,12 +65,16 @@ kaydı numaralıdır; sunucu hangisini işlediğini geri bildirir ve aradaki far
 tek başına düzeltilmez, yalnızca oyuncuyla birlikte kayar. Devrilmeye hep sunucu karar verir. Sayılar
 `src/config/PredictionTuning.ts` içinde.
 
-Bu yüzden top iki tarafta tam aynı yerde durmaz ve ayak ekranda topa değerken sunucuda ıskalayabilir. Tarayıcı onun için
+Topa hangi ayağın ne zaman değeceği adım döngüsüne bağlıdır. İki taraf farklı adımda olsaydı toplar birkaç dokunuşta
+birbirinden uzaklaşırdı; bu yüzden sunucu oyuncunun adımını da gönderir (`stride`) ve `StrideSync` ikisini aynı adımda tutar.
+
+Top yine de iki tarafta tam aynı yerde durmaz ve ayak ekranda topa değerken sunucuda ıskalayabilir. Tarayıcı onun için
 vuruşu da bildirir (`hasHitBall`). `StrikeReferee` top sunucuda da o oyuncudaysa vuruşu sayar, rakip topa belirgin
 biçimde daha yakınsa saymaz. Ayak koymada yalnızca sunucu karar verir. Sayılar `src/config/StrikeClaimTuning.ts` içinde.
 
 Ekrandaki rakip gerçek yerinin biraz gerisindedir. `Foresight` koştuğu yöne bakıp şutu kesebilecek biri var mı diye
-hesaplar; varsa top, sunucu onaylayana kadar ekranda daha yavaş uçar (`BallGlide`) ve kesilirse daha az geri döner.
+hesaplar; varsa top, sunucu onaylayana kadar ekranda daha yavaş uçar (`BallGlide`) ve kesilirse daha az geri döner. Topun
+yeri düzeltilince görüntü ne sıçrar ne de bir anda hız değiştirir; `BallGlide` onu yay gibi doğru yola götürür.
 
 Geliştirme sırasında sağ üstteki **Ağ** paneli ping'i ve veri miktarını gösterir; ek ping, dalgalanma ve kayıp ile
 kötü bir bağlantıyı taklit eder. **Tuşa anında tepki** kutusu önden hesabı açıp kapatır. Panel yayın sürümünde yoktur.

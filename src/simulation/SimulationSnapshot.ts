@@ -10,6 +10,8 @@ export interface CharacterSnapshot {
   /** 0 to 1 while charging a shot. */
   readonly shotPower: number;
   readonly heading: number;
+  /** 0 to 1: how far the current stride has got, which tells what foot is on the ground. */
+  readonly stride: number;
   /** World transforms in the order of `PART_NAMES`. */
   readonly parts: readonly Transform[];
 }

@@ -7,11 +7,13 @@ import { ByteReader } from './ByteReader';
 import { ByteWriter } from './ByteWriter';
 import {
   readAngle,
+  readCycle,
   readPosition,
   readRotation,
   readShare,
   readVelocity,
   writeAngle,
+  writeCycle,
   writePosition,
   writeRotation,
   writeShare,
@@ -19,7 +21,7 @@ import {
 } from './quantize';
 
 /** Raise this with every change of the format. */
-const FORMAT_VERSION = 5;
+const FORMAT_VERSION = 6;
 
 const STATE_CODES: Readonly<Record<CharacterStateName, number>> = {
   balanced: 0,
@@ -83,6 +85,7 @@ export class SnapshotCodec {
     writeShare(writer, character.balance);
     writeShare(writer, character.shotPower);
     writeAngle(writer, character.heading);
+    writeCycle(writer, character.stride);
     writePosition(writer, character.parts[0]!.position);
     character.parts.forEach(({ rotation }) => writeRotation(writer, rotation));
   }
@@ -95,6 +98,7 @@ export class SnapshotCodec {
       balance: readShare(reader),
       shotPower: readShare(reader),
       heading: readAngle(reader),
+      stride: readCycle(reader),
       parts: assembleBody(this.skeleton, readPosition(reader), () => readRotation(reader)),
     };
   }

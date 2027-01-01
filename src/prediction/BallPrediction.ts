@@ -1,5 +1,5 @@
 import type { PredictionTuning } from '../config/PredictionTuning';
-import { add, distance, length, scale, sub, vec3, type Transform, type Vec3 } from '../shared/math';
+import { add, distance, length, scale, smoothstep, sub, vec3, type Transform, type Vec3 } from '../shared/math';
 import type { BallSnapshot, CharacterSnapshot, SimulationSnapshot } from '../simulation/SimulationSnapshot';
 import { BallGlide } from './BallGlide';
 import type { Foresight } from './Foresight';
@@ -18,6 +18,8 @@ const TIMING_TOLERANCE = 0.15;
 const SHOT_TOLERANCE = 4;
 /** m/s below which a shot is over. From then on it makes no difference which ball is shown. */
 const SHOT_END_SPEED = 3;
+/** m/s by which a ball is faster than the player when it has been sent away and not just touched. */
+const SENT_AWAY_SPEED = 5;
 /** Seconds of its way in which a shot can still be met before the player learns of it. */
 const CONTESTED_TIME = 0.2;
 
@@ -59,12 +61,12 @@ export class BallPrediction {
     private readonly player: PlayerPrediction,
     private readonly foresight: Foresight,
   ) {
-    this.glide = new BallGlide(tuning.ballGlideTime);
+    this.glide = new BallGlide(tuning.ballGlideTime, world.ballRadius);
   }
 
   /** 0 = show the server's ball, 1 = show the predicted one. */
   get visibility(): number {
-    return this.weight;
+    return smoothstep(0, 1, this.weight);
   }
 
   /** Whether the ball lies at the feet of the predicted player. */
@@ -102,7 +104,7 @@ export class BallPrediction {
     }
     this.contacts = contacts;
     if (length(ball.velocity) < SHOT_END_SPEED) this.shot = 'none';
-    if (this.shot === 'contested') this.glide.fallBehind(scale(ball.velocity, dt), this.tuning.contestedPace);
+    if (this.shot === 'contested') this.glide.fallBehind(ball.velocity, this.tuning.contestedPace, dt);
     else this.glide.catchUp(dt);
     const change = dt / this.tuning.ballFadeTime;
     this.weight = this.isInCharge(view) ? Math.min(1, this.weight + change) : Math.max(0, this.weight - change);
@@ -129,10 +131,11 @@ export class BallPrediction {
       return;
     }
     this.doubt += elapsed;
-    if ((isAtFeet || isTooEarly) && this.doubt < this.tuning.maxBallDoubt) return;
+    if ((isAtFeet || isTooEarly) && this.doubt < this.patience(snapshot, isTooEarly)) return;
     const offset = sub(server.position, predicted);
     const velocityChange = sub(server.velocity, this.velocity.read(record.ballVelocity));
-    if (length(offset) > this.tuning.ballReach + length(server.velocity) * TIMING_TOLERANCE) this.isOwnBall = false;
+    const isSomewhereElse = length(offset) > this.tuning.ballReach + length(server.velocity) * TIMING_TOLERANCE;
+    if (isSomewhereElse && this.isNextToOther(snapshot)) this.isOwnBall = false;
     if (!this.isOwnBall || length(velocityChange) > SHOT_TOLERANCE) this.shot = 'none';
     else if (hasLeft) this.shot = 'clear';
     this.correct(offset, velocityChange, sub(server.spin, this.spin.read(record.ballSpin)));
@@ -150,7 +153,7 @@ export class BallPrediction {
     this.velocity.correct(velocityChange);
     this.spin.correct(spinChange);
     this.world.placeBall(add(position, offset), add(velocity, velocityChange), add(spin, spinChange));
-    this.glide.compensate(offset);
+    this.glide.compensate(offset, velocityChange);
   }
 
   private isTeleport({ position }: BallSnapshot, elapsed: number): boolean {
@@ -188,6 +191,18 @@ export class BallPrediction {
     const gap = gapBetween(ball.position, pelvisOf(owner));
     if (gap > this.tuning.ballReach || gap > this.rivalGap(ball.position, characters, owner.id) + RIVAL_MARGIN) return false;
     return !this.isNextToOther(snapshot) || !this.isSlipping(ball, owner);
+  }
+
+  /**
+   * Seconds for which the server may say that the player has lost the ball until that is believed. A strike that has
+   * met the ball on the server only will not meet it here any more, so the ball has to leave at once.
+   */
+  private patience({ ball, characters }: SimulationSnapshot, isTooEarly: boolean): number {
+    const { maxBallDoubt, strikeGrace } = this.tuning;
+    const owner = characters.find(({ id }) => id === this.world.player?.id);
+    if (isTooEarly || !owner) return maxBallDoubt;
+    const isSentAway = distance(ball.velocity, this.foresight.velocityOf(owner.id)) > SENT_AWAY_SPEED;
+    return isSentAway ? strikeGrace * this.world.dt : maxBallDoubt;
   }
 
   /** Whether the ball on the server is about to get out of the player's reach. */

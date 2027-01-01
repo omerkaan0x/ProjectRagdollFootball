@@ -139,6 +139,7 @@ export class MatchPrediction {
     this.history.add({
       sequence: this.sequence,
       player: this.player.track.record(player.ragdoll.part('pelvis').position()),
+      stride: this.player.stride.record(player.stride),
       isControllable: player.isControllable,
       ball: this.ball.position.record(ball.position),
       ballVelocity: this.ball.velocity.record(ball.velocity),

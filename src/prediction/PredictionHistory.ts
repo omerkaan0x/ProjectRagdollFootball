@@ -1,9 +1,11 @@
+import type { RecordedStride } from './StrideSync';
 import type { RecordedValue } from './Tracked';
 
 /** The prediction right after one command. */
 export interface PredictionRecord {
   readonly sequence: number;
   readonly player: RecordedValue;
+  readonly stride: RecordedStride;
   readonly isControllable: boolean;
   readonly ball: RecordedValue;
   readonly ballVelocity: RecordedValue;

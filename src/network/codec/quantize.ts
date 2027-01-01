@@ -67,6 +67,14 @@ export const writeShare = (writer: ByteWriter, value: number): void =>
 
 export const readShare = (reader: ByteReader): number => reader.uint8() / SHARE_STEPS;
 
+const CYCLE_STEPS = 65536;
+
+/** 2 bytes for the part of a cycle that has passed: 1 is the same as 0. */
+export const writeCycle = (writer: ByteWriter, value: number): void =>
+  writer.uint16(Math.round(value * CYCLE_STEPS) % CYCLE_STEPS);
+
+export const readCycle = (reader: ByteReader): number => reader.uint16() / CYCLE_STEPS;
+
 /** 2 bytes. */
 export const writeAngle = (writer: ByteWriter, angle: number): void =>
   writer.uint16(Math.round((wrapAngle(angle) + Math.PI) * ANGLE_STEPS) % 65536);

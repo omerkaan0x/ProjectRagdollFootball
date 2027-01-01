@@ -31,6 +31,10 @@ export class PredictedWorld {
     return this.character;
   }
 
+  get ballRadius(): number {
+    return this.config.ball.radius;
+  }
+
   get ball(): BallSnapshot {
     return this.field.ball.snapshot();
   }

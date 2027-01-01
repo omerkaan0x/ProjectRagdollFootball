@@ -106,6 +106,11 @@ export class FootballCharacter {
     return this.parts.stance.isBraced || this.parts.ballHandler.isTackling;
   }
 
+  /** 0 to 1: how far the current stride has got. */
+  get stride(): number {
+    return this.parts.gait.phase;
+  }
+
   /** How often the player has touched or shot the ball so far. */
   get ballContacts(): number {
     return this.parts.ballHandler.contactCount;
@@ -136,6 +141,11 @@ export class FootballCharacter {
     PART_NAMES.forEach((name) => this.parts.ragdoll.part(name).shift(offset));
   }
 
+  /** Moves the legs ahead or back in their stride, without changing where the player goes. */
+  shiftStride(strides: number): void {
+    this.parts.gait.shift(strides);
+  }
+
   /** Starts afresh at another place. Whatever the player was doing, lying on the ground included, is over. */
   startAt(place: StartingPlace, ball: RigidBody): void {
     this.leave(ball);
@@ -158,6 +168,7 @@ export class FootballCharacter {
       balance: balance.balance,
       shotPower: ballHandler.shotPower,
       heading: heading.yaw,
+      stride: this.stride,
       parts: PART_NAMES.map((name) => {
         const part = ragdoll.part(name);
         return { position: part.position(), rotation: part.rotation() };

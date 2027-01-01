@@ -13,6 +13,8 @@ export interface PredictionTuning {
   readonly correctionTime: number;
   /** m/s at which the player is moved to where the server says, at most. */
   readonly maxCorrectionSpeed: number;
+  /** Strides per second by which the legs may move faster or slower to get back in step with the server. */
+  readonly maxStrideCorrection: number;
   /** Metres. With a larger difference the prediction starts again. */
   readonly maxError: number;
   /** Seconds in which prediction and server may disagree about falling and standing. */
@@ -51,6 +53,7 @@ export const createPredictionTuning = (): PredictionTuning => ({
   tolerance: 0.05,
   correctionTime: 0.3,
   maxCorrectionSpeed: 6,
+  maxStrideCorrection: 0.5,
   maxError: 3,
   maxDisagreement: 0.12,
   ballReach: 1.7,
@@ -58,7 +61,7 @@ export const createPredictionTuning = (): PredictionTuning => ({
   strikeGrace: 3,
   maxBallDoubt: 0.3,
   ballFadeTime: 0.25,
-  ballGlideTime: 0.12,
+  ballGlideTime: 0.25,
   contestRange: 1.5,
   contestDrift: 1,
   contestedPace: 0.5,

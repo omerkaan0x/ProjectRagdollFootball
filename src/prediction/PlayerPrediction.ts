@@ -3,6 +3,7 @@ import { ZERO, clampLength, dampFactor, horizontal, length, scale, sub, vec3, ty
 import type { CharacterSnapshot } from '../simulation/SimulationSnapshot';
 import type { PredictedWorld } from './PredictedWorld';
 import type { PredictionRecord } from './PredictionHistory';
+import { StrideSync } from './StrideSync';
 import { Tracked } from './Tracked';
 
 /**
@@ -15,6 +16,7 @@ type Phase = 'following' | 'settling' | 'predicting';
 /** Keeps the predicted player close to the one on the server. */
 export class PlayerPrediction {
   readonly track = new Tracked();
+  readonly stride = new StrideSync();
   private phase: Phase = 'following';
   private weight = 0;
   private settledFor = 0;
@@ -55,9 +57,11 @@ export class PlayerPrediction {
 
   /** Moves the player a little towards where the server says, before the next step. */
   correct(dt: number, withBall: boolean): void {
-    const { correctionTime, maxCorrectionSpeed, tolerance } = this.tuning;
-    if (this.phase === 'following' || length(this.missing) < tolerance) return;
+    const { correctionTime, maxCorrectionSpeed, maxStrideCorrection, tolerance } = this.tuning;
+    if (this.phase === 'following') return;
     const isHidden = this.phase === 'settling' && this.weight === 0;
+    this.world.player?.shiftStride(this.stride.catchUp(isHidden ? Infinity : maxStrideCorrection * dt));
+    if (length(this.missing) < tolerance) return;
     const share = isHidden ? 1 : dampFactor(1 / correctionTime, dt);
     const limit = isHidden ? Infinity : maxCorrectionSpeed * dt;
     const step = clampLength(scale(this.missing, share), limit);
@@ -83,6 +87,7 @@ export class PlayerPrediction {
     }
     if (!record) return;
     this.missing = horizontal(sub(server.parts[0]!.position, this.track.read(record.player)));
+    this.stride.compare(server.stride, record.stride);
     this.disagreement = record.isControllable === isStanding ? 0 : this.disagreement + elapsed;
     if (this.disagreement > this.tuning.maxDisagreement) this.follow();
     else if (this.isPredicting && length(this.missing) > this.tuning.maxError) this.follow();
