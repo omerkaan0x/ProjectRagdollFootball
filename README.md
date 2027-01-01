@@ -179,7 +179,9 @@ Farenin tuşları ayakla (sol: şut, sağ: aşırtma), **F** kafayla vurur. Tuş
 1. `BallFlight` topun önündeki 0,8 saniyelik yolunu hesaplar, `StrikeForecast` bunu oyuncunun o anda duracağı yere göre verir.
 2. Her `StrikeTechnique` o yolun her anına ne kadar uyduğunu söyler: top nerede, hangi ayağa yakın, oyuncu havada mı.
 3. `StrikePlanner` en uygun tekniği, ayağı ve anı seçer. Gerekirse oyuncu topa doğru bir iki adım atar; topa hiçbir
-   gizli kuvvet uygulanmaz. Kendi gövdesinin önünü kestiği topları eler.
+   gizli kuvvet uygulanmaz. Kendi gövdesinin önünü kestiği topları eler. Ayağı topun olduğu taraf belirler. Tuş basılıyken
+   hazırlanan ayak ancak öbürü belirgin biçimde daha iyiyse değişir; kamera dönüyorsa `AimForecast` vuruş anında nereye
+   bakılacağını öngörür. Yerdeki topa vururken oyuncu yalnızca ayağın topa yetişeceği kadar nişana döner.
 4. `StrikeController` o anı bekler ve savurur; aynı adlı `StrikeMotion` bunu harekete çevirir, `BallStriker` ayak veya
    kafa topa değince topu yollar.
 

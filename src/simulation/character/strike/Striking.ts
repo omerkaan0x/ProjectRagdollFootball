@@ -25,6 +25,7 @@ import type { BodySensors } from '../BodySensors';
 import { yawOf, type Heading } from '../Heading';
 import type { JumpController } from '../jump/JumpController';
 import type { VelocityPlanner } from '../VelocityPlanner';
+import type { AimForecast } from './AimForecast';
 import type { BallStriker } from './BallStriker';
 import type { BallTosser } from './BallTosser';
 import type { BallWinner } from './BallWinner';
@@ -44,6 +45,7 @@ export interface StrikingParts {
   readonly jump: JumpController;
   readonly controller: StrikeController;
   readonly forecast: StrikeForecast;
+  readonly aim: AimForecast;
   readonly striker: BallStriker;
   readonly tosser: BallTosser;
   readonly winner: BallWinner;
@@ -102,12 +104,13 @@ export class Striking {
   }
 
   /**
-   * Whether only the strike itself may move the ball. A lob rises slowly past the swinging leg, which must not hit it a
-   * second time, and somebody who juggles or tackles plays the ball with one precise spot.
+   * Whether only the strike itself may move the ball. The other leg must not knock it away from the foot that is coming,
+   * no leg may stop a ball that has just been struck past it, and somebody who juggles or tackles plays the ball with
+   * one precise spot.
    */
   get isTouchDeliberate(): boolean {
-    const { kind } = this.parts.controller;
-    return kind === 'juggle' || kind === 'tackle' || (kind === 'lob' && this.hasStruckBall);
+    const { kind, isCommitted } = this.parts.controller;
+    return isCommitted || kind === 'juggle' || kind === 'tackle' || (kind !== 'header' && this.hasStruckBall);
   }
 
   /** 0 unless a strike is being charged. */
@@ -116,19 +119,26 @@ export class Striking {
     return controller.phase === 'charging' ? controller.power : 0;
   }
 
-  /** Somebody who juggles goes where they have sent the ball, also before they can see it come down. */
+  /**
+   * Somebody who juggles goes where they have sent the ball, also before they can see it come down, and nobody turns
+   * away while the foot is already on its way to the ball.
+   */
   course(wanted: Vec3): Vec3 | null {
-    return this.parts.controller.course(wanted) ?? this.parts.tosser.meeting?.velocity ?? null;
+    const { controller, tosser, planner } = this.parts;
+    return controller.course(wanted) ?? tosser.meeting?.velocity ?? (controller.isCommitted ? planner.velocity : null);
   }
 
   facing(command: PlayerCommand, ball: RigidBody): number | null {
-    return this.parts.tosser.meeting?.yaw ?? this.parts.controller.facing(this.aimOf(command, ball));
+    const { tosser, controller, sensors } = this.parts;
+    const toBall = sub(ball.position(), horizontal(sensors.pelvis.position));
+    return tosser.meeting?.yaw ?? controller.facing(this.aimOf(command, ball), toBall);
   }
 
   /** `isFree` is false while the player is busy with something else and cannot begin a strike. */
   update(command: PlayerCommand, ball: RigidBody, isFree: boolean, dt: number): StrikeSwing | null {
-    const { controller, sensors, jump, forecast } = this.parts;
+    const { controller, sensors, jump, forecast, aim } = this.parts;
     forecast.look(ball);
+    aim.look(command.aimYaw, dt);
     this.parts.tosser.update(dt);
     if (wantedStrike(command) !== 'juggle') this.parts.tosser.forget();
     this.isContactTick = false;
@@ -145,7 +155,7 @@ export class Striking {
         wanted,
         hasStruck: this.hasStruckBall,
         isMet: this.isBelieved(command),
-        aimYaw: this.aimOf(command, ball),
+        aimAfter: this.aimForecastOf(command, ball),
         stance,
         forecast,
       },
@@ -234,6 +244,14 @@ export class Striking {
     if (kind === 'tackle') return yawOf(sub(ball.position(), this.parts.sensors.pelvis.position));
     if (kind !== 'juggle') return command.aimYaw;
     return this.parts.tosser.meeting?.yaw ?? this.wayOf(command);
+  }
+
+  /** Only whoever aims with the camera may still turn on. */
+  private aimForecastOf(command: PlayerCommand, ball: RigidBody): (seconds: number) => number {
+    const kind = wantedStrike(command) ?? this.parts.controller.kind;
+    const yaw = this.aimOf(command, ball);
+    if (kind === 'tackle' || kind === 'juggle') return () => yaw;
+    return (seconds) => yaw + this.parts.aim.turnAfter(seconds);
   }
 
   private wayOf(command: PlayerCommand): number {

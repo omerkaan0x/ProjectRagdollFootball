@@ -59,6 +59,7 @@ import { FallenState } from './states/FallenState';
 import { GettingUpState } from './states/GettingUpState';
 import { JumpingState } from './states/JumpingState';
 import { SlidingState } from './states/SlidingState';
+import { AimForecast } from './strike/AimForecast';
 import { BallStriker } from './strike/BallStriker';
 import { BallTosser } from './strike/BallTosser';
 import { BallWinner } from './strike/BallWinner';
@@ -204,6 +205,7 @@ const createParts = (world: PhysicsWorld, config: GameConfig, { position, yaw }:
         jump,
         controller: strikes,
         forecast: new StrikeForecast(flight, sensors, heading, jump, physics.gravity, dt, kick.patience),
+        aim: new AimForecast(),
         striker,
         tosser: new BallTosser(flight),
         winner: new BallWinner(ball.radius),

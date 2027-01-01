@@ -23,9 +23,11 @@ export const signOf = (side: Side): number => (side === 'left' ? 1 : -1);
 /** Metres by which a ball that is right in front counts as being on the side of the stronger foot. */
 const STRONG_FOOT_BONUS = 0.06;
 
-/** The foot on whose side the ball is. `bonus` favours a foot that is better placed, in metres. */
-export const nearerFoot = (ball: Vec3, bonus: Partial<Record<Side, number>> = {}): Side => {
-  const left = ball.x + (bonus.left ?? 0);
-  const right = -ball.x + (bonus.right ?? 0) + STRONG_FOOT_BONUS;
-  return left > right ? 'left' : 'right';
+/** Favours a foot that is better placed, by so many metres. */
+export type FootBonus = readonly [foot: Side | null, metres: number];
+
+/** The foot on whose side the ball is. */
+export const nearerFoot = (ball: Vec3, ...bonuses: readonly FootBonus[]): Side => {
+  const lead = bonuses.reduce((sum, [foot, metres]) => (foot ? sum + signOf(foot) * metres : sum), 2 * ball.x);
+  return lead > STRONG_FOOT_BONUS ? 'left' : 'right';
 };

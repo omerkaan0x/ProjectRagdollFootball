@@ -31,6 +31,12 @@ export interface StrikeStance {
   readonly verticalSpeed: number;
 }
 
+/** What the player has been doing so far to get ready for the strike. */
+export interface PreparedStance extends StrikeStance {
+  /** The foot that the player has been getting ready, or `null`. Only a clearly better one is worth a change. */
+  readonly readyFoot: Side | null;
+}
+
 export interface StrikeFit {
   readonly side: Side;
   /** 0 = barely possible, 1 = perfect. */
@@ -78,19 +84,21 @@ export interface StrikeTechnique {
   readonly waitsForContact?: boolean;
   /** Whether the player runs a little to get to the ball in time. */
   readonly stepsToBall: boolean;
+  /** Whether the player runs on as before if the ball comes within reach anyway, and steps to it only after the release. */
+  readonly strikesInPassing?: boolean;
   /** How the ball leaves, or `null` if this technique does not serve that wish. */
   launch(kind: StrikeKind): StrikeLaunch | null;
   isPossible(footing: Footing): boolean;
   /** `null` when the ball is out of reach. Only asked when the technique is possible. */
-  fit(moment: StrikeMoment, stance: StrikeStance): StrikeFit | null;
+  fit(moment: StrikeMoment, stance: PreparedStance): StrikeFit | null;
   spot(side: Side): StrikingSpot;
   /**
    * Where the ball is met best, the favourite first. The player steps to the ball until it is at one of them, and
    * swings at the first one when there is no ball. Heading space.
    */
   sweetSpots(side: Side): readonly [Vec3, ...Vec3[]];
-  /** The direction to face, given where the player aims. */
-  facing(aimYaw: number): number;
+  /** The direction to face, given where the player aims and the way from there to the ball, both in the world. */
+  facing(aimYaw: number, ball: Vec3): number;
   /** Seconds before the contact at which the player has to jump, or `null` when that is not needed. */
   jumpLead?(moment: StrikeMoment, stance: StrikeStance): number | null;
   /** Set for moves in which the whole body flies. In the heading space of the contact. */

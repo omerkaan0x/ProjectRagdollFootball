@@ -6,6 +6,7 @@ import {
   clampLength,
   distance,
   horizontal,
+  length,
   rotate,
   rotationY,
   smoothstep,
@@ -13,11 +14,13 @@ import {
   type Vec3,
 } from '../../../shared/math';
 import type { Side } from '../../ragdoll/SkeletonDefinition';
+import { nearerFoot } from './boot';
 import type { Leap, StrikeKind, StrikePhase, StrikeSwing } from './Strike';
 import type { StrikePlan, StrikePlanner, StrikeWish } from './StrikePlanner';
 import type { StrikeMoment, StrikeStance, StrikeTechnique } from './StrikeTechnique';
 
-export interface StrikeInput extends Omit<StrikeWish, 'kind'> {
+export interface StrikeInput extends Omit<StrikeWish, 'kind' | 'stance'> {
+  readonly stance: StrikeStance;
   /** The strike whose button is held, or `null`. */
   readonly wanted: StrikeKind | null;
   /** Whether the current strike has already met the ball. */
@@ -30,6 +33,11 @@ export interface StrikeInput extends Omit<StrikeWish, 'kind'> {
 const EARLY_CONTACT = 0.1;
 /** Seconds without a plan after which a player stops waiting for the ball. */
 const GIVE_UP_TIME = 0.12;
+/** The same while the ball is at the feet and only has to be brought to the right place. */
+const NEARBY_PATIENCE = 0.4;
+/** Metres. A ball on the grass within this distance and below this height is at the feet. */
+const NEARBY = 1.5;
+const NEARBY_TOP = 0.4;
 /** Seconds for which a strike that has missed the ball can still turn out to have met it. */
 const SECOND_THOUGHT_TIME = 0.5;
 /** Metres between the expected and the actual ball up to which the swing still follows it. */
@@ -63,6 +71,7 @@ interface Strike {
   overdue: number;
   /** Whether there is a ball to meet, or the player just swings. */
   isTracking: boolean;
+  hasMet: boolean;
 }
 
 /**
@@ -78,6 +87,8 @@ export class StrikeController {
   private fallback: StrikeTechnique;
   /** The best plan at the moment, which may still change until the swing starts. */
   private plan: StrikePlan | null = null;
+  /** The foot that gets ready, or `null` while there is no reason to prefer one. */
+  private readyFoot: Side | null = null;
   private withoutPlan = 0;
   /** Seconds since the last strike has missed the ball or was given up. */
   private sinceMiss = Infinity;
@@ -134,6 +145,13 @@ export class StrikeController {
     return this.strike?.side ?? null;
   }
 
+  /** The foot is on its way to the ball: who changes their course now would run away from it. */
+  get isCommitted(): boolean {
+    if (this.currentPhase !== 'swinging') return false;
+    const { technique, isTracking, hasMet, contactIn } = this.strike!;
+    return technique.strikesInPassing === true && isTracking && !hasMet && contactIn > -EARLY_CONTACT;
+  }
+
   /** Whether the player should jump now, to be in the air in time. */
   get wantsJump(): boolean {
     return this.needsJump;
@@ -150,9 +168,9 @@ export class StrikeController {
     return leap;
   }
 
-  /** The direction to face, or `null` when the strike does not care. */
-  facing(aimYaw: number): number | null {
-    return this.isAiming ? this.technique.facing(aimYaw) : null;
+  /** The direction to face, or `null` when the strike does not care. `ball` is the way there, in the world. */
+  facing(aimYaw: number, ball: Vec3): number | null {
+    return this.isAiming ? this.technique.facing(aimYaw, ball) : null;
   }
 
   /**
@@ -162,6 +180,7 @@ export class StrikeController {
   course(wanted: Vec3): Vec3 | null {
     const isOnTheWay = this.currentPhase !== 'swinging' || this.strike!.contactIn > 0;
     if (!this.isAiming || !isOnTheWay || !this.plan?.course) return null;
+    if (this.currentPhase === 'charging' && this.plan.technique.strikesInPassing) return null;
     const maxDetour = isInstant(this.currentKind) ? Infinity : MAX_DETOUR;
     return add(wanted, clampLength(horizontal(sub(this.plan.course, wanted)), maxDetour));
   }
@@ -202,7 +221,7 @@ export class StrikeController {
   }
 
   private get side(): Side {
-    return this.strike?.side ?? this.plan?.side ?? 'right';
+    return this.strike?.side ?? this.readyFoot ?? 'right';
   }
 
   private enter(phase: StrikePhase): void {
@@ -238,6 +257,7 @@ export class StrikeController {
   private begin(kind: StrikeKind): void {
     this.cancel();
     this.currentKind = kind;
+    this.readyFoot = null;
     this.drawnFor = this.withoutPlan = 0;
     this.enter(isInstant(kind) ? 'waiting' : 'charging');
   }
@@ -255,8 +275,25 @@ export class StrikeController {
   private choose(input: StrikeInput): void {
     const { side, currentKind: kind } = this;
     this.fallback = this.planner.fallback(kind, input.stance.footing);
-    this.plan = this.planner.plan({ ...input, kind }, this.plan);
+    const stance = { ...input.stance, readyFoot: this.readyFoot };
+    this.plan = this.planner.plan({ ...input, stance, kind }, this.plan);
+    this.readyFoot = this.plan?.side ?? this.footNearBall(input) ?? this.readyFoot;
     if (this.side !== side) this.drawnFor = 0;
+  }
+
+  /** Also without a plan the foot on the side of the ball gets ready, for when the ball comes within reach. */
+  private footNearBall(input: StrikeInput): Side | null {
+    if (this.currentKind === 'header' || !isAtFeet(input)) return null;
+    return nearerFoot(this.momentAfter(0, this.fallback, input).ball);
+  }
+
+  /** The foot for a swing at the air. */
+  private freeFoot({ stance }: StrikeInput): Side {
+    return this.currentKind === 'header' ? 'right' : stance.rearFoot;
+  }
+
+  private momentAfter(seconds: number, technique: StrikeTechnique, { aimAfter, forecast }: StrikeInput): StrikeMoment {
+    return forecast.moment(seconds, technique.facing(aimAfter(seconds), forecast.ballOffset(0)));
   }
 
   /** Whoever jumps for an overhead kick cannot wait any longer: the legs need their time to get up there. */
@@ -266,10 +303,10 @@ export class StrikeController {
   }
 
   private release(input: StrikeInput): StrikeSwing | null {
-    if (!this.plan) return this.beginSwing(input, null);
+    if (!this.plan && !isAtFeet(input)) return this.beginSwing(input, null);
     this.withoutPlan = 0;
     this.enter('waiting');
-    return this.approach(input, this.plan);
+    return this.plan ? this.approach(input, this.plan) : this.drawBack(input);
   }
 
   private wait(input: StrikeInput, dt: number): StrikeSwing | null {
@@ -285,8 +322,9 @@ export class StrikeController {
       return this.approach(input, this.plan);
     }
     this.withoutPlan += dt;
-    if (this.withoutPlan > GIVE_UP_TIME) this.miss();
-    return null;
+    const isNearby = isAtFeet(input);
+    if (this.withoutPlan > (isNearby ? NEARBY_PATIENCE : GIVE_UP_TIME)) this.miss();
+    return this.currentPhase === 'waiting' && isNearby ? this.drawBack(input) : null;
   }
 
   /** Jumps or swings when it is time to. */
@@ -300,10 +338,19 @@ export class StrikeController {
 
   private beginSwing(input: StrikeInput, plan: StrikePlan | null, after = plan?.moment.after): StrikeSwing {
     const { technique } = plan ?? { technique: this.fallback };
-    const side = plan?.side ?? (this.currentKind === 'header' ? 'right' : input.stance.rearFoot);
+    const side = plan?.side ?? this.footNearBall(input) ?? this.freeFoot(input);
     const contactIn = after ?? technique.timing.windup;
     const contact = plan?.moment.ball ?? technique.sweetSpots(side)[0];
-    this.strike = { technique, side, contact, contactIn, windup: contactIn, overdue: 0, isTracking: plan !== null };
+    this.strike = {
+      technique,
+      side,
+      contact,
+      contactIn,
+      windup: contactIn,
+      overdue: 0,
+      isTracking: plan !== null,
+      hasMet: false,
+    };
     if (plan) this.pendingLeap = this.leapFor(plan, input.stance);
     this.enter('swinging');
     return this.pose(1);
@@ -319,6 +366,7 @@ export class StrikeController {
   private swing(input: StrikeInput, dt: number): StrikeSwing {
     const strike = this.strike!;
     strike.contactIn -= dt;
+    strike.hasMet = input.hasStruck;
     if (input.isMet) strike.contactIn = Math.min(strike.contactIn, EARLY_CONTACT);
     if (this.isWaitingForContact(strike, input)) {
       strike.contactIn = 0;
@@ -337,8 +385,9 @@ export class StrikeController {
   }
 
   /** Keeps the body aimed at the ball, unless something has sent it elsewhere. */
-  private track(strike: Strike, { aimYaw, stance, forecast }: StrikeInput): void {
-    const moment = forecast.moment(strike.contactIn, strike.technique.facing(aimYaw));
+  private track(strike: Strike, input: StrikeInput): void {
+    const moment = this.momentAfter(strike.contactIn, strike.technique, input);
+    const stance = { ...input.stance, readyFoot: strike.side };
     if (!strike.isTracking) strike.isTracking = strike.technique.fit(moment, stance) !== null;
     else if (distance(moment.ball, strike.contact) > MAX_CORRECTION) strike.isTracking = false;
     if (!strike.isTracking) return;
@@ -383,6 +432,11 @@ export class StrikeController {
     };
   }
 }
+
+const isAtFeet = ({ forecast }: StrikeInput): boolean => {
+  const ball = forecast.ballOffset(0);
+  return ball.y < NEARBY_TOP && length(horizontal(ball)) < NEARBY;
+};
 
 const isTimeToJump = (technique: StrikeTechnique, moment: StrikeMoment, stance: StrikeStance): boolean => {
   const lead = technique.jumpLead?.(moment, stance) ?? null;

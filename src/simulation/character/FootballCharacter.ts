@@ -204,9 +204,9 @@ export class FootballCharacter {
 
   /** The body still turns and strikes, but the player cannot run any more. */
   private finishStrike(command: PlayerCommand, ball: RigidBody, dt: number): BallPose {
-    const { heading, planner, strikes, ballHandler } = this.parts;
+    const { heading, planner, ballHandler } = this.parts;
     planner.reset();
-    heading.turnTowards(strikes.facing(command.aimYaw) ?? heading.yaw, dt * SPIN_IN_AIR);
+    heading.turnTowards(ballHandler.facing(command, ball) ?? heading.yaw, dt * SPIN_IN_AIR);
     return ballHandler.finishStrike(command, ball, dt);
   }
 

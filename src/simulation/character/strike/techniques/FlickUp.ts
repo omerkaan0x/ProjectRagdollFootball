@@ -44,7 +44,7 @@ export class FlickUp implements StrikeTechnique {
     const distance = length(horizontal(ball));
     if (ball.y > MAX_HEIGHT || ball.z < MIN_DEPTH || distance > REACH) return null;
     const bonus = REAR_FOOT_BONUS * smoothstep(1, 2.5, speed);
-    return { side: nearerFoot(ball, { [rearFoot]: bonus }), comfort: 0.7 - 0.4 * smoothstep(EASY_REACH, REACH, distance) };
+    return { side: nearerFoot(ball, [rearFoot, bonus]), comfort: 0.7 - 0.4 * smoothstep(EASY_REACH, REACH, distance) };
   }
 
   spot(side: Side): StrikingSpot {

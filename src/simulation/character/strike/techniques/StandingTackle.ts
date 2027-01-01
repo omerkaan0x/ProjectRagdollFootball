@@ -45,7 +45,7 @@ export class StandingTackle implements StrikeTechnique {
     if (footing !== 'grounded' || after > MAX_WAIT) return null;
     if (ball.y > MAX_HEIGHT || ball.z < MIN_DEPTH || distance > REACH) return null;
     const bonus = REAR_FOOT_BONUS * smoothstep(1, 2.5, speed);
-    return { side: nearerFoot(ball, { [rearFoot]: bonus }), comfort: 1 - 0.6 * smoothstep(EASY_REACH, REACH, distance) };
+    return { side: nearerFoot(ball, [rearFoot, bonus]), comfort: 1 - 0.6 * smoothstep(EASY_REACH, REACH, distance) };
   }
 
   spot(side: Side): StrikingSpot {
