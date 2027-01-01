@@ -23,8 +23,8 @@ Tarayıcıda çalışan, aktif ragdoll fizikli 3D futbol oyunu. Three.js + Jolt 
 
 Oyun önce isim sorar, sonra takım menüsünü açar. İki takımda da oyuncu varsa ve odadaki herkes hazırsa maç başlar.
 10 gole ilk ulaşan takım kazanır, herkes menüye döner; takımlar kalır, hazır durumu sıfırlanır. Maç sürerken gelen
-takım seçip hazır verince oyuna girer. Maçta **Tab** basılıyken isimler ve pingler görünür, **H** soldaki tuş
-listesini kapatır ve açar. Oyuncu sayısı ve gol sınırı `src/config/RoomTuning.ts` içinde.
+takım seçip hazır verince oyuna girer. Maçta herkesin ismi başının üstünde yazar. **Tab** basılıyken takımlar ve
+pingler görünür, **H** soldaki tuş listesini kapatır ve açar. Oyuncu sayısı ve gol sınırı `src/config/RoomTuning.ts` içinde.
 
 Maçın sonucuna yalnızca sunucu karar verir. Tarayıcı tuşları (`PlayerCommand`) gönderir, saniyede 60 kez maçın durumunu
 (`SimulationSnapshot`) alır ve yumuşatarak gösterir. Durum ikili biçimde gider (`SnapshotCodec`, 3v3'te yaklaşık

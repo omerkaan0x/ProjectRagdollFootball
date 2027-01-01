@@ -43,6 +43,7 @@ export class RoomScreen {
     if (!own) return;
     this.parts.menu.update(room, own);
     this.parts.scoreboard.update(room.members, own.id);
+    this.parts.screen.setNames(room.members);
     this.change(isOnPitch(room, own) ? 'playing' : 'choosing');
   }
 

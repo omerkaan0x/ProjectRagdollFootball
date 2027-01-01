@@ -9,6 +9,7 @@ import { BallView } from '../presentation/views/BallView';
 import { CharacterView, type KitColours } from '../presentation/views/CharacterView';
 import { ColliderView } from '../presentation/views/ColliderView';
 import { GrassSprayView } from '../presentation/views/GrassSprayView';
+import { NameTagView } from '../presentation/views/NameTagView';
 import { PitchView } from '../presentation/views/PitchView';
 import { SquadView } from '../presentation/views/SquadView';
 import { ZERO } from '../shared/math';
@@ -22,6 +23,11 @@ const KITS: Readonly<Record<Team, KitColours | undefined>> = {
   away: { primary: 0xf2c230, accent: 0x1d1d1d },
 };
 
+export interface NamedPlayer {
+  readonly id: string;
+  readonly name: string;
+}
+
 /** Everything the player sees, no matter whether the match runs here or on a server. */
 export class GameScreen {
   private readonly camera: CameraRig;
@@ -33,6 +39,7 @@ export class GameScreen {
     private readonly hud: Hud,
     private readonly views: readonly SnapshotView[],
     private readonly colliders: SquadView,
+    private readonly names: Map<string, string>,
   ) {
     this.camera = new CameraRig(stage.camera);
     this.camera.follow(ZERO, 0);
@@ -48,11 +55,13 @@ export class GameScreen {
     const squad = new SquadView(({ id, team }) => new CharacterView(id, model, footballerSkeleton, KITS[team]));
     const colliders = new SquadView(({ id }) => new ColliderView(id, footballerSkeleton));
     colliders.visible = false;
+    const names = new Map<string, string>();
+    const nameTags = new SquadView(({ id }) => new NameTagView(id, (playerId) => names.get(playerId)));
     const ball = new BallView(config.ball.radius);
     const spray = new GrassSprayView();
-    stage.scene.add(new PitchView(config.pitch), squad, colliders, ball, spray);
+    stage.scene.add(new PitchView(config.pitch), squad, colliders, ball, spray, nameTags);
     const hud = new Hud(container, extraControls);
-    return new GameScreen(stage, hud, [squad, colliders, ball, spray, hud], colliders);
+    return new GameScreen(stage, hud, [squad, colliders, ball, spray, nameTags, hud], colliders, names);
   }
 
   get canvas(): HTMLCanvasElement {
@@ -69,6 +78,12 @@ export class GameScreen {
     this.playerId = playerId;
     this.hud.follow(playerId);
     this.isFacingPlayerWay = false;
+  }
+
+  /** Shows these names over the heads. Who never had one stays without. */
+  setNames(players: readonly NamedPlayer[]): void {
+    this.names.clear();
+    players.forEach(({ id, name }) => this.names.set(id, name));
   }
 
   /** Shows how to get the mouse back to the game while it does not turn the camera. */

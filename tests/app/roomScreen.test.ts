@@ -4,7 +4,7 @@ import type { RoomMember, RoomPhase, RoomState } from '../../src/room/RoomState'
 
 const createParts = () => {
   const parts = {
-    screen: { follow: vi.fn() },
+    screen: { follow: vi.fn(), setNames: vi.fn() },
     view: { join: vi.fn(), leave: vi.fn() },
     input: { pause: vi.fn(), resume: vi.fn() },
     menu: { isVisible: false, update: vi.fn() },
@@ -61,6 +61,16 @@ test('the table is only there during a match and disappears with it', () => {
   expect(parts.scoreboard.isVisible).toBe(true);
   room.update(state('lobby', false));
   expect(parts.scoreboard.isVisible).toBe(false);
+});
+
+test('the names of everybody in the room are known before the match is shown', () => {
+  const { parts, room } = createParts();
+  parts.view.join.mockImplementation(() => expect(parts.screen.setNames).toHaveBeenCalled());
+  const playing = state('playing', true);
+  room.join('1');
+  room.update(playing);
+  expect(parts.view.join).toHaveBeenCalled();
+  expect(parts.screen.setNames).toHaveBeenLastCalledWith(playing.members);
 });
 
 test('without a connection there is neither menu nor match', () => {
