@@ -22,6 +22,8 @@ export interface StrikeInput extends Omit<StrikeWish, 'kind'> {
   readonly wanted: StrikeKind | null;
   /** Whether the current strike has already met the ball. */
   readonly hasStruck: boolean;
+  /** Whether the player has seen the strike meet the ball already, so that there is nothing left to wait for. */
+  readonly isMet: boolean;
 }
 
 /** Seconds before the planned contact from which the ball may be met. */
@@ -260,6 +262,10 @@ export class StrikeController {
   /** Jumps or swings when it is time to. */
   private approach(input: StrikeInput, plan: StrikePlan): StrikeSwing | null {
     const { technique, moment } = plan;
+    if (input.isMet && !technique.leap) {
+      const after = Math.min(moment.after, EARLY_CONTACT);
+      return this.beginSwing(input, { ...plan, moment: { ...moment, after } });
+    }
     if (moment.after <= technique.timing.windup) return this.beginSwing(input, plan);
     this.needsJump = isTimeToJump(technique, moment, input.stance);
     return this.drawBack(input);

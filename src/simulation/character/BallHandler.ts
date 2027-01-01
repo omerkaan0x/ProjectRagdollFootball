@@ -50,6 +50,11 @@ export class BallHandler {
     return this.parts.striking.chargedPower;
   }
 
+  /** Whether the ball has been struck in this very tick. */
+  get hasJustStruckBall(): boolean {
+    return this.parts.striking.hasJustStruck;
+  }
+
   /** Whether the ball has been taken off somebody in this very tick. */
   get hasJustWonBall(): boolean {
     return this.parts.striking.hasJustWonBall;

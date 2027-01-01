@@ -38,6 +38,10 @@ kaydı numaralıdır; sunucu hangisini işlediğini geri bildirir ve aradaki far
 tek başına düzeltilmez, yalnızca oyuncuyla birlikte kayar. Devrilmeye hep sunucu karar verir. Sayılar
 `src/config/PredictionTuning.ts` içinde.
 
+Bu yüzden top iki tarafta tam aynı yerde durmaz ve ayak ekranda topa değerken sunucuda ıskalayabilir. Tarayıcı onun için
+vuruşu da bildirir (`hasHitBall`). `StrikeReferee` top sunucuda da o oyuncudaysa vuruşu sayar, rakip daha önce yetiştiyse
+saymaz. Ayak koymada yalnızca sunucu karar verir. Sayılar `src/config/StrikeClaimTuning.ts` içinde.
+
 Geliştirme sırasında sağ üstteki **Ağ** paneli ping'i ve veri miktarını gösterir; ek ping, dalgalanma ve kayıp ile
 kötü bir bağlantıyı taklit eder. **Tuşa anında tepki** kutusu önden hesabı açıp kapatır. Panel yayın sürümünde yoktur.
 

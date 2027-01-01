@@ -22,6 +22,8 @@ export interface PredictionTuning {
   readonly ballReach: number;
   /** Commands that the server may need more or less than the prediction until the foot meets the ball. */
   readonly contactGrace: number;
+  /** The same for a strike. Much fewer, because the server is told at which command the ball was met. */
+  readonly strikeGrace: number;
   /** Seconds after which the server's ball wins, even if the player still has the predicted one. */
   readonly maxBallDoubt: number;
   /** Seconds in which the picture changes between the predicted ball and the server's. */
@@ -44,6 +46,7 @@ export const createPredictionTuning = (): PredictionTuning => ({
   maxDisagreement: 0.12,
   ballReach: 1.7,
   contactGrace: 8,
+  strikeGrace: 3,
   maxBallDoubt: 0.3,
   ballFadeTime: 0.25,
   ballGlideTime: 0.12,

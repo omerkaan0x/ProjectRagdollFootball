@@ -8,7 +8,7 @@ interface NumberedCommand {
 type ButtonName = Exclude<keyof PlayerCommand, 'move' | 'sprint' | 'defend' | 'aimYaw'>;
 
 /** What a press starts only once, however long the key stays down. */
-const NO_PRESS = { tackle: false, jump: false, slide: false, roulette: false, rainbow: false, dive: false };
+const NO_PRESS = { tackle: false, jump: false, slide: false, roulette: false, rainbow: false, dive: false, hasHitBall: false };
 
 /** More than half a second of input. Only a client that sends too fast gets this far. */
 const MAX_WAITING = 40;
@@ -97,6 +97,7 @@ export class CommandQueue {
       roulette: isPressed('roulette'),
       rainbow: isPressed('rainbow'),
       dive: isPressed('dive'),
+      hasHitBall: isPressed('hasHitBall'),
     };
   }
 }

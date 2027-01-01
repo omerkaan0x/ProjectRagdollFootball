@@ -26,6 +26,11 @@ export interface PlayerCommand {
   readonly rainbow: boolean;
   /** Falls over on purpose. */
   readonly dive: boolean;
+  /**
+   * The foot or the head has met the ball in this tick, as far as the player can see. Only said by clients that show the
+   * own player ahead of the server.
+   */
+  readonly hasHitBall?: boolean;
   /** World yaw in radians. 0 looks along +Z. */
   readonly aimYaw: number;
 }

@@ -141,7 +141,14 @@ export class Striking {
     };
     const wanted = isFree ? this.possible(wantedStrike(command)) : null;
     const swing = controller.update(
-      { wanted, hasStruck: this.hasStruckBall, aimYaw: this.aimOf(command, ball), stance, forecast },
+      {
+        wanted,
+        hasStruck: this.hasStruckBall,
+        isMet: this.isBelieved(command),
+        aimYaw: this.aimOf(command, ball),
+        stance,
+        forecast,
+      },
       dt,
     );
     if (!controller.striking) this.hasStruckBall &&= this.isSwinging;
@@ -161,7 +168,10 @@ export class Striking {
   ): void {
     const { controller, striker, ragdoll } = this.parts;
     const spot = technique.spot(side);
-    if (!striker.reaches(ball, ragdoll.part(spot.part), spot)) return;
+    if (!striker.reaches(ball, ragdoll.part(spot.part), spot)) {
+      if (!this.isBelieved(command)) return;
+      striker.bring(ball, technique.sweetSpots(side).map((place) => this.toWorld(place)));
+    }
     const launch = technique.launch(controller.kind)!;
     if (technique.name === 'flickUp') this.parts.tosser.restart();
     if ('toss' in launch) this.toss(command, ball, launch.toss);
@@ -169,6 +179,17 @@ export class Striking {
     else this.launch(command, ball, launch.aimed);
     this.hasStruckBall = this.isContactTick = true;
     this.contacts++;
+  }
+
+  /** Whether a tackle meets the ball is never up to the tackler alone. */
+  private isBelieved({ hasHitBall }: PlayerCommand): boolean {
+    return hasHitBall === true && this.parts.controller.kind !== 'tackle';
+  }
+
+  /** From heading space. */
+  private toWorld(place: Vec3): Vec3 {
+    const { sensors, heading } = this.parts;
+    return add(horizontal(sensors.pelvis.position), rotate(rotationY(heading.yaw), place));
   }
 
   private launch(command: PlayerCommand, ball: RigidBody, tuning: LaunchTuning): void {

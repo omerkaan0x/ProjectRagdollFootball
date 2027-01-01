@@ -82,8 +82,7 @@ export const startOnline = async (container: HTMLElement): Promise<void> => {
 
   new GameLoop(tickTime, {
     tick: () => {
-      const command = input.sample(screen.aimYaw);
-      const sequence = view.tick(command, seconds());
+      const { sequence, command } = view.tick(input.sample(screen.aimYaw), seconds());
       if (room.isPlaying) connection.send(sequence, command);
     },
     render: (alpha, frameTime) => {

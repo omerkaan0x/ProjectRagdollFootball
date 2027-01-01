@@ -1,4 +1,4 @@
-import type { MatchPrediction } from '../prediction/MatchPrediction';
+import type { MatchPrediction, PredictedCommand } from '../prediction/MatchPrediction';
 import type { SnapshotBuffer } from '../presentation/playback/SnapshotBuffer';
 import type { PlayerCommand } from '../simulation/PlayerCommand';
 import type { SimulationSnapshot } from '../simulation/SimulationSnapshot';
@@ -24,8 +24,8 @@ export class OnlineView {
     this.prediction.compare(snapshot, acknowledged);
   }
 
-  /** Returns the number under which the command has to be sent. */
-  tick(command: PlayerCommand, now: number): number {
+  /** Returns what has to be sent. */
+  tick(command: PlayerCommand, now: number): PredictedCommand {
     return this.prediction.tick(command, this.buffer.sample(now));
   }
 

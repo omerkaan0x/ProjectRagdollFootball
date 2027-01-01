@@ -127,6 +127,50 @@ test('a shot leaves the foot at once and ends in the same goal', async () => {
   expect(distance(ballOf(client), session.match.ball.body.position())).toBeLessThan(0.1);
 });
 
+/** Metres by which the ball on the screen comes back after it has left the foot. */
+const shootAndWatch = (session: OnlineSession, client: OnlineClient, others: readonly Partial<PlayerCommand>[] = []): number => {
+  const kickOff = placeOf(client.player).z;
+  let furthest = -Infinity;
+  let pulledBack = 0;
+  const look = (): void => {
+    const way = ballOf(client).z - kickOff;
+    furthest = Math.max(furthest, way);
+    if (furthest > 1.5) pulledBack = Math.max(pulledBack, furthest - way);
+  };
+  session.run(0.25, [{ shoot: true }, ...others], look);
+  session.run(0.9, [{}, ...others], look);
+  expect(furthest).toBeGreaterThan(4);
+  return pulledBack;
+};
+
+test.each([
+  ['beside', vec3(1.4, 0, 0.3)],
+  ['ahead', vec3(0, 0, 1.1)],
+])('a shot that the player has seen leave counts, although the ball of the server lies further %s', async (_, offset) => {
+  const session = await open();
+  const [client] = session.clients as [OnlineClient];
+  session.run(1.3, [{ move: FORWARD }]);
+  session.run(0.6);
+  const contacts = session.match.characters[0]!.ballContacts;
+  session.run(0.2, [{ shoot: true }]);
+  session.match.ball.body.shift(offset);
+  expect(shootAndWatch(session, client)).toBeLessThan(0.3);
+  expect(session.match.characters[0]!.ballContacts).toBeGreaterThan(contacts);
+  expect(distance(ballOf(client), session.match.ball.body.position())).toBeLessThan(2.5);
+});
+
+test('a shot past an opponent is not pulled back', async () => {
+  const session = await open({ players: 2 });
+  const [client, opponent] = session.clients as [OnlineClient, OnlineClient];
+  session.run(1.3, [{ move: FORWARD }]);
+  session.run(0.6);
+  const ball = session.match.ball.body.position();
+  const rival = session.match.characters.find(({ id }) => id === opponent.id)!;
+  rival.shift(sub(vec3(ball.x + 1.1, 0, ball.z + 2.2), rival.position));
+  session.run(1);
+  expect(shootAndWatch(session, client)).toBeLessThan(0.1);
+});
+
 test('juggling is visible at once and only the feet move the ball', async () => {
   const session = await open();
   const [client] = session.clients as [OnlineClient];

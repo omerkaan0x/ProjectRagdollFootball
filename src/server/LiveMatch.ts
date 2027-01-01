@@ -5,6 +5,7 @@ import type { PlayerCommand } from '../simulation/PlayerCommand';
 import type { Score, Team } from '../simulation/Team';
 import { CommandQueue } from './CommandQueue';
 import { startingPlace } from './startingPlace';
+import type { StrikeReferee } from './StrikeReferee';
 
 /** The players on the pitch: feeds their input to the simulation and puts its state into messages. */
 export class LiveMatch {
@@ -14,6 +15,7 @@ export class LiveMatch {
     private readonly match: MatchSimulation,
     private readonly codec: SnapshotCodec,
     private readonly maxTicksWithoutInput: number,
+    private readonly referee: StrikeReferee,
   ) {}
 
   get tick(): number {
@@ -35,7 +37,9 @@ export class LiveMatch {
   }
 
   leave(id: string): void {
-    if (this.players.delete(id)) this.match.removeCharacter(id);
+    if (!this.players.delete(id)) return;
+    this.match.removeCharacter(id);
+    this.referee.forget(id);
   }
 
   /** Takes everybody off the pitch and goes back to 0 – 0. */
@@ -49,7 +53,13 @@ export class LiveMatch {
   }
 
   step(): void {
-    this.match.step(new Map([...this.players].map(([id, commands]) => [id, commands.next()])));
+    const { characters, ball } = this.match;
+    const position = ball.body.position();
+    const commands = characters.map((player) => {
+      const command = this.players.get(player.id)!.next();
+      return [player.id, this.referee.judge(command, player, characters, position)] as const;
+    });
+    this.match.step(new Map(commands));
   }
 
   /** The score once a team has enough goals and the last one has been celebrated. */

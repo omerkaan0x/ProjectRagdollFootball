@@ -47,6 +47,17 @@ test('a foot goes out once per press, and the stance lasts for as long as the ke
   expect(queue.next()).toMatchObject({ defend: true, tackle: false });
 });
 
+test('a strike is reported once, also when late commands are skipped', () => {
+  const { queue, push } = createQueue();
+  push(1, { shoot: true, hasHitBall: true });
+  expect(queue.next().hasHitBall).toBe(true);
+  for (let i = 0; i < 5; i++) expect(queue.next().hasHitBall).toBe(false);
+  push(1, { hasHitBall: true });
+  push(4);
+  expect(queue.next().hasHitBall).toBe(true);
+  expect(queue.next().hasHitBall).toBe(false);
+});
+
 test('a player whose input stops coming stands still', () => {
   const { queue, push } = createQueue(3);
   push(1, { move: vec3(0, 0, 1), aimYaw: 2 });

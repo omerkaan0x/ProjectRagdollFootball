@@ -1,6 +1,7 @@
 import { OnlineView } from '../../src/app/OnlineView';
 import { createGameConfig } from '../../src/config/GameConfig';
 import { createPlaybackTuning } from '../../src/config/PlaybackTuning';
+import { createStrikeClaimTuning } from '../../src/config/StrikeClaimTuning';
 import { createPredictionTuning, type PredictionTuning } from '../../src/config/PredictionTuning';
 import { decodeUpdate } from '../../src/network/codec/matchUpdate';
 import { SnapshotCodec } from '../../src/network/codec/SnapshotCodec';
@@ -12,6 +13,7 @@ import type { MatchPrediction } from '../../src/prediction/MatchPrediction';
 import { PlaybackClock } from '../../src/presentation/playback/PlaybackClock';
 import { SnapshotBuffer } from '../../src/presentation/playback/SnapshotBuffer';
 import { LiveMatch } from '../../src/server/LiveMatch';
+import { StrikeReferee } from '../../src/server/StrikeReferee';
 import { createMatch } from '../../src/simulation/createMatch';
 import type { MatchSimulation } from '../../src/simulation/MatchSimulation';
 import { IDLE_COMMAND, type PlayerCommand } from '../../src/simulation/PlayerCommand';
@@ -63,7 +65,8 @@ export class OnlineClient {
 
   frame(command: PlayerCommand, now: number): void {
     for (const data of this.down.arrived(now)) this.receive(data, now);
-    this.up.send([this.view.tick(command, now), command], now);
+    const sent = this.view.tick(command, now);
+    this.up.send([sent.sequence, sent.command], now);
     this.screen = this.view.show(now, 1);
   }
 
@@ -90,7 +93,7 @@ export class OnlineSession {
 
   static async create({ players = 1, conditions, tuning, seed = 1 }: SessionOptions = {}): Promise<OnlineSession> {
     const match = await createMatch(createGameConfig());
-    const live = new LiveMatch(match, new SnapshotCodec(footballerSkeleton), 18);
+    const live = new LiveMatch(match, new SnapshotCodec(footballerSkeleton), 18, new StrikeReferee(createStrikeClaimTuning()));
     const network = { ...createNetworkConditions(), ...conditions };
     let state = seed * 7919 + 1;
     const random = () => (state = (state * 16807) % 2147483647) / 2147483647;

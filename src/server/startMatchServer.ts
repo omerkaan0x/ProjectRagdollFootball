@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import type { GameConfig } from '../config/GameConfig';
 import type { NetworkTuning } from '../config/NetworkTuning';
 import type { RoomTuning } from '../config/RoomTuning';
+import { createStrikeClaimTuning } from '../config/StrikeClaimTuning';
 import { SnapshotCodec } from '../network/codec/SnapshotCodec';
 import { createMatch } from '../simulation/createMatch';
 import { footballerSkeleton } from '../simulation/ragdoll/footballerSkeleton';
@@ -12,6 +13,7 @@ import { ExactAlarm } from './ExactAlarm';
 import { FixedTimer } from './FixedTimer';
 import { LiveMatch } from './LiveMatch';
 import { MatchRoom } from './MatchRoom';
+import { StrikeReferee } from './StrikeReferee';
 import { shortenWakeInterval } from './wakeInterval';
 
 export interface ServerSettings {
@@ -33,7 +35,12 @@ export const startMatchServer = async (
 ): Promise<MatchServer> => {
   const match = await createMatch(game);
   const ticksIn = (seconds: number): number => Math.round(seconds / match.dt);
-  const live = new LiveMatch(match, new SnapshotCodec(footballerSkeleton), ticksIn(network.inputTimeout));
+  const live = new LiveMatch(
+    match,
+    new SnapshotCodec(footballerSkeleton),
+    ticksIn(network.inputTimeout),
+    new StrikeReferee(createStrikeClaimTuning()),
+  );
   const room = new MatchRoom(live, {
     rules,
     ticksPerReport: ticksIn(network.pingInterval),

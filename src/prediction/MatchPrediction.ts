@@ -8,6 +8,12 @@ import { PlayerPrediction } from './PlayerPrediction';
 import type { PredictedWorld } from './PredictedWorld';
 import { PredictionHistory } from './PredictionHistory';
 
+/** A command with the number under which it has to be sent, and with what it has led to on the screen. */
+export interface PredictedCommand {
+  readonly sequence: number;
+  readonly command: PlayerCommand;
+}
+
 /** What the prediction looks like after one step. */
 interface Picture {
   readonly player: CharacterSnapshot | null;
@@ -50,8 +56,8 @@ export class MatchPrediction {
     this.ball.reset();
   }
 
-  /** Carries out a command and returns its number. `view` is what the screen shows of the server's version. */
-  tick(command: PlayerCommand, view: SimulationSnapshot | null): number {
+  /** Carries out a command. `view` is what the screen shows of the server's version. */
+  tick(command: PlayerCommand, view: SimulationSnapshot | null): PredictedCommand {
     const { dt } = this.world;
     this.sequence++;
     if (!this.tuning.enabled) this.player.follow();
@@ -62,7 +68,7 @@ export class MatchPrediction {
     this.player.advance(dt);
     this.previous = this.current;
     this.current = this.takePicture();
-    return this.sequence;
+    return { sequence: this.sequence, command: { ...command, hasHitBall: this.hasHitBall } };
   }
 
   /** Compares a new state of the server with what was predicted for the same command. */
@@ -94,6 +100,11 @@ export class MatchPrediction {
 
   dispose(): void {
     this.world.dispose();
+  }
+
+  /** Only what the player has really seen counts. */
+  private get hasHitBall(): boolean {
+    return this.player.isPredicting && this.ball.visibility > 0 && (this.world.player?.hasJustStruckBall ?? false);
   }
 
   private record(): void {

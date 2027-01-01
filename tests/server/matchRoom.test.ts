@@ -1,12 +1,14 @@
 import { expect, onTestFinished, test } from 'vitest';
 import { createGameConfig } from '../../src/config/GameConfig';
 import { createRoomTuning, type RoomTuning } from '../../src/config/RoomTuning';
+import { createStrikeClaimTuning } from '../../src/config/StrikeClaimTuning';
 import { decodeUpdate } from '../../src/network/codec/matchUpdate';
 import { SnapshotCodec } from '../../src/network/codec/SnapshotCodec';
 import { decodeServerMessage, type ClientMessage } from '../../src/network/messages';
 import type { RoomState } from '../../src/room/RoomState';
 import { LiveMatch } from '../../src/server/LiveMatch';
 import { MatchRoom } from '../../src/server/MatchRoom';
+import { StrikeReferee } from '../../src/server/StrikeReferee';
 import { distance, horizontal, vec3, ZERO } from '../../src/shared/math';
 import { createMatch } from '../../src/simulation/createMatch';
 import { IDLE_COMMAND, type PlayerCommand } from '../../src/simulation/PlayerCommand';
@@ -70,7 +72,7 @@ class Client {
 const createRoom = async (rules: Partial<RoomTuning> = {}) => {
   const match = await createMatch(createGameConfig());
   onTestFinished(() => match.dispose());
-  const room = new MatchRoom(new LiveMatch(match, codec, 18), {
+  const room = new MatchRoom(new LiveMatch(match, codec, 18, new StrikeReferee(createStrikeClaimTuning())), {
     rules: { ...createRoomTuning(), ...rules },
     ticksPerReport: 60,
   });

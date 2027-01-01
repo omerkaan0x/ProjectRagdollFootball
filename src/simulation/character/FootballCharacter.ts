@@ -106,6 +106,11 @@ export class FootballCharacter {
     return this.parts.ballHandler.contactCount;
   }
 
+  /** Whether the player has struck the ball in this very tick, with whatever part of the body. */
+  get hasJustStruckBall(): boolean {
+    return this.parts.ballHandler.hasJustStruckBall;
+  }
+
   /** Whether the player has taken the ball off somebody in this very tick. */
   get hasJustWonBall(): boolean {
     return this.parts.ballHandler.hasJustWonBall;
