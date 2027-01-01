@@ -1,9 +1,11 @@
 import type { GameConfig } from '../config/GameConfig';
+import type { EmoteChoice } from '../input/EmotePicker';
 import type { LookDelta } from '../input/KeyboardMouseInput';
 import { CameraRig } from '../presentation/CameraRig';
 import { loadModel } from '../presentation/loadModel';
 import type { SnapshotView } from '../presentation/SnapshotView';
 import { Stage } from '../presentation/Stage';
+import { EmoteWheel } from '../presentation/ui/emotes/EmoteWheel';
 import { Hud, type ControlHint } from '../presentation/ui/Hud';
 import { clockText } from '../presentation/ui/room/roomTexts';
 import { BallView } from '../presentation/views/BallView';
@@ -39,6 +41,7 @@ export class GameScreen {
   private constructor(
     private readonly stage: Stage,
     private readonly hud: Hud,
+    private readonly emoteWheel: EmoteWheel,
     private readonly views: readonly SnapshotView[],
     private readonly colliders: SquadView,
     private readonly names: Map<string, string>,
@@ -63,7 +66,7 @@ export class GameScreen {
     const spray = new GrassSprayView();
     stage.scene.add(new PitchView(config.pitch), squad, colliders, ball, spray, nameTags);
     const hud = new Hud(container, extraControls);
-    return new GameScreen(stage, hud, [squad, colliders, ball, spray, nameTags, hud], colliders, names);
+    return new GameScreen(stage, hud, new EmoteWheel(container), [squad, colliders, ball, spray, nameTags, hud], colliders, names);
   }
 
   get canvas(): HTMLCanvasElement {
@@ -91,6 +94,12 @@ export class GameScreen {
   /** Shows how to get the mouse back to the game while it does not turn the camera. */
   askForMouse(isMissing: boolean): void {
     this.hud.askForMouse(isMissing);
+  }
+
+  /** Shows the menu of emotes, or hides it when there is no choice to make. */
+  showEmotes(choice: EmoteChoice | null): void {
+    if (choice) this.emoteWheel.show(choice.selected);
+    else this.emoteWheel.hide();
   }
 
   /** Seconds until the match is over, or `null` if it has no time limit. */

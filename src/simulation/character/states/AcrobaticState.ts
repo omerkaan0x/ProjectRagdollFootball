@@ -1,10 +1,7 @@
 import type { AcrobaticsTuning } from '../../../config/AcrobaticsTuning';
-import { ZERO, add, cross, scale, sub } from '../../../shared/math';
 import type { PlayerCommand } from '../../PlayerCommand';
-import type { Ragdoll } from '../../ragdoll/Ragdoll';
-import { PART_NAMES } from '../../ragdoll/SkeletonDefinition';
+import { launch } from '../launch';
 import type { MotionLayer } from '../motion/MotionLayer';
-import type { Leap } from '../strike/Strike';
 import type { BodyStrength, CharacterState, CharacterStateName, StateContext } from './CharacterState';
 
 /** A strike for which the whole body flies. It ends on the ground, wherever that is. */
@@ -41,14 +38,3 @@ export class AcrobaticState implements CharacterState {
       : { muscles: 1, upright: 1, support: 0 };
   }
 }
-
-/** Moves and spins every part as if the body was one piece, so that the joints are not strained. */
-const launch = (ragdoll: Ragdoll, { velocity, spin }: Leap): void => {
-  const parts = PART_NAMES.map((name) => ragdoll.part(name));
-  const weighted = parts.reduce((sum, part) => add(sum, scale(part.position(), part.mass)), ZERO);
-  const middle = scale(weighted, 1 / ragdoll.mass);
-  parts.forEach((part) => {
-    const change = add(velocity, cross(spin, sub(part.position(), middle)));
-    part.addImpulse(scale(change, part.mass));
-  });
-};

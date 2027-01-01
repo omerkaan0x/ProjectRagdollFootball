@@ -12,6 +12,7 @@ const COMMAND: PlayerCommand = {
   jump: true,
   slide: true,
   dive: false,
+  emote: 'shadowBoxing',
   head: false,
   juggle: true,
   defend: true,
@@ -36,6 +37,7 @@ test('a command arrives the way it was sent', () => {
   expect(command.move.z).toBeCloseTo(-0.8);
   expect(command).toMatchObject({ sprint: true, shoot: false, lob: true, jump: true, slide: true, dive: false });
   expect(command).toMatchObject({ juggle: true, roulette: true, rainbow: false, defend: true, tackle: true, hasHitBall: true });
+  expect(command.emote).toBe('shadowBoxing');
   expect(command.aimYaw).toBeCloseTo(1.2);
 });
 
@@ -108,6 +110,10 @@ test('nobody can run faster, fly or press keys with strange values', () => {
     hasHitBall: false,
   });
   expect(Math.abs(parseWith({ aimYaw: 1e12 })!.aimYaw)).toBeLessThanOrEqual(Math.PI);
+});
+
+test.each(['salto', 'constructor', 0, true, ['worm'], null, undefined])('there is no emote called %j', (emote) => {
+  expect(parseWith({ emote })!.emote).toBeNull();
 });
 
 test('the wishes of players who look for a room are checked as well', () => {

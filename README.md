@@ -148,7 +148,8 @@ src/
       dribble/        Ayakla top sürme
       strike/         Topa tek dokunuş: techniques/ içinde yerden şut, vole, röveşata, kafa, sektirme ve ayak koyma
       skills/         Birkaç dokunuşluk çalımlar: moves/ içinde marsilya dönüşü ve rainbow flick
-      motion/         Hareketler; strikes/ ve skills/ içinde her vuruşun ve çalımın görünüşü
+      emotes/         Danslar ve gösteriler: moves/ içinde solucan, backflip, halat dansı ve gölge boksu
+      motion/         Hareketler; strikes/, skills/ ve emotes/ içinde her vuruşun, çalımın ve emote'un görünüşü
     rules/            Oyuncular arasında olanlar: top kimde, çarpışma, sıkışma, kayarak müdahale, ayak koyma
     ball/  pitch/
   prediction/         Kendi oyuncunu ve topu tarayıcıda önden hesaplar, sunucuya göre düzeltir
@@ -204,6 +205,25 @@ bacakları oynatır. Düşünce, zıplayınca veya kayınca çalım yarıda kal�
 
 Sayılar `src/config/JuggleTuning.ts` ve `src/config/SkillTuning.ts` içinde.
 
+## Emote'lar
+
+**B** emote menüsünü açar. B basılıyken fareyi bir emote'a doğru itip tuşu bırakmak onu oynatır; B'ye kısa basılırsa menü açık
+kalır ve **1-4** ya da sol tık seçer. Menü açıkken oyuncu koşmaya devam edebilir, kamera dönmez (`EmotePicker`, `EmoteWheel`).
+
+| Tuş | Emote | Ne olur |
+|---|---|---|
+| 1 | Solucan | Ellerini yere koyup bacaklarını geri savurur, sonra olduğu yerde göğsü, karnı ve bacaklarıyla dalga yapar |
+| 2 | Backflip | Geriye bir takla atar, ayakta iner |
+| 3 | Halat dansı | Kollarını öne uzatır, sonra dirseklerini geri çekip geriye yaslanır |
+| 4 | Gölge boksu | Gardını alır: iki jab, cross, sol kroşe ve eğilme, sonra baştan |
+
+Backflip kendi biter, diğerleri oyuncu başka bir tuşa basana kadar sürer. Emote başlarken zaten basılı olan tuşlar sayılmaz, önce
+bırakılmaları gerekir. Emote boyunca oyuncu başlarken baktığı yöne bakar; kamera çevrilse de dönmez, yani hareket yandan da
+izlenebilir. Emote sırasında topa dokunulamaz ve oyuncu sert bir çarpışmada ya da kayarak müdahalede düşer.
+
+Hareketler hazır animasyon değildir, fizikle yapılır. Bir `Emote` vücudun nasıl yol aldığını (hız, sıçrama, sürtünme), aynı adlı
+`EmoteMotion` nasıl göründüğünü söyler; `EmotingState` ikisini yürütür. Sayılar `src/config/EmoteTuning.ts` içinde.
+
 ## Savunma
 
 **Ctrl** basılıyken oyuncu alçalır, bacaklarını açar ve yürürken yüzünü hep topa döner (`DefensiveStance`, `DefenceLayer`).
@@ -235,6 +255,7 @@ onu tam ekran izni için saymaz. Esc ikisini de bırakır, oynamaya devam edince
 - **Tek sorumluluk:** Her sınıf tek iş yapar; bağımlılıklarını dışarıdan alır.
 - **Genişletme:** Yeni hareket = yeni `MotionLayer`. Yeni durum = yeni `CharacterState`. Oyuncular arasında yeni
   bir kural = yeni `MatchRule`. Yeni vuruş = yeni `StrikeTechnique` + `StrikeMotion`. Yeni çalım = yeni `Skill` + `SkillMotion`.
+  Yeni emote = yeni `Emote` + `EmoteMotion`.
   Yeni oyuncu kaynağı (bot, ağ) = yeni `InputSource`. Mevcut sınıflar değişmez.
 - **Bağımlılık yönü:** `app -> presentation / input / network / prediction -> simulation -> config / shared` ve
   `server -> network -> room -> simulation`. Tarayıcı kodu sunucuyu, sunucu da görüntü kodunu bilmez. Electron'u yalnızca `desktop`, Steam'i yalnızca `desktop/steam` bilir.

@@ -1,6 +1,7 @@
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { PredictedWorld } from '../../src/prediction/PredictedWorld';
 import { ZERO, distance, horizontal, length, normalize, sub, vec3, type Vec3 } from '../../src/shared/math';
+import { EMOTE_NAMES } from '../../src/simulation/character/emotes/Emote';
 import type { PlayerCommand } from '../../src/simulation/PlayerCommand';
 import type { CharacterSnapshot } from '../../src/simulation/SimulationSnapshot';
 import { OnlineSession, type OnlineClient, type SessionOptions } from '../support/OnlineSession';
@@ -248,6 +249,29 @@ test('the defensive stance is visible at once and the player ends where the serv
   session.run(1, [{ defend: true }]);
   expect(distance(placeOf(client.player), placeOf(session.onServer(client)))).toBeLessThan(0.1);
   expect(client.player.heading).toBeCloseTo(session.onServer(client).heading, 1);
+});
+
+test.each(EMOTE_NAMES)('the emote %s is visible at once, the others see it too, and it ends where the server says', async (emote) => {
+  const session = await open({ players: 2 });
+  const [client, other] = session.clients as [OnlineClient, OnlineClient];
+  let frames = 0;
+  let seenAt = Infinity;
+  let hasOtherSeen = false;
+  const look = () => {
+    frames++;
+    if (client.player.state === 'emoting') seenAt = Math.min(seenAt, frames);
+    hasOtherSeen ||= other.screen!.characters.find(({ id }) => id === client.id)!.state === 'emoting';
+    expect(client.player.state).not.toBe('fallen');
+    expect(session.onServer(client).state).not.toBe('fallen');
+  };
+  session.run(1 / 60, [{ emote }], look);
+  session.run(2.5, [], look);
+  session.run(0.4, [{ move: LEFT }], look);
+  session.run(2, [], look);
+  expect(seenAt).toBeLessThan(5);
+  expect(hasOtherSeen).toBe(true);
+  expect(client.player.state).toBe('balanced');
+  expect(distance(placeOf(client.player), placeOf(session.onServer(client)))).toBeLessThan(0.1);
 });
 
 test('a ball that somebody else has is not touched on the own screen either', async () => {

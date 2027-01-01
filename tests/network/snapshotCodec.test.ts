@@ -25,6 +25,7 @@ const STATES: Readonly<Record<CharacterStateName, true>> = {
   acrobatic: true,
   fallen: true,
   gettingUp: true,
+  emoting: true,
 };
 
 /** Six players who run, shoot, jump and fall. */

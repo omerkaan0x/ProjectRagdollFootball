@@ -1,4 +1,5 @@
 import { ZERO, type Vec3 } from '../shared/math';
+import type { EmoteName } from './character/emotes/Emote';
 
 /** One tick of player input. Plain data, so that it can later be sent to a server as is. */
 export interface PlayerCommand {
@@ -26,6 +27,8 @@ export interface PlayerCommand {
   readonly rainbow: boolean;
   /** Falls over on purpose. */
   readonly dive: boolean;
+  /** Starts a dance or a trick. It goes on by itself until the player does something else. */
+  readonly emote: EmoteName | null;
   /**
    * The foot or the head has met the ball in this tick, as far as the player can see. Only said by clients that show the
    * own player ahead of the server.
@@ -49,5 +52,6 @@ export const IDLE_COMMAND: PlayerCommand = {
   roulette: false,
   rainbow: false,
   dive: false,
+  emote: null,
   aimYaw: 0,
 };

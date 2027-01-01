@@ -5,10 +5,19 @@ interface NumberedCommand {
   readonly command: PlayerCommand;
 }
 
-type ButtonName = Exclude<keyof PlayerCommand, 'move' | 'sprint' | 'defend' | 'aimYaw'>;
+type ButtonName = Exclude<keyof PlayerCommand, 'move' | 'sprint' | 'defend' | 'emote' | 'aimYaw'>;
 
 /** What a press starts only once, however long the key stays down. */
-const NO_PRESS = { tackle: false, jump: false, slide: false, roulette: false, rainbow: false, dive: false, hasHitBall: false };
+const NO_PRESS = {
+  tackle: false,
+  jump: false,
+  slide: false,
+  roulette: false,
+  rainbow: false,
+  dive: false,
+  emote: null,
+  hasHitBall: false,
+};
 
 /** More than half a second of input. Only a client that sends too fast gets this far. */
 const MAX_WAITING = 40;
@@ -97,6 +106,7 @@ export class CommandQueue {
       roulette: isPressed('roulette'),
       rainbow: isPressed('rainbow'),
       dive: isPressed('dive'),
+      emote: taken.findLast((entry) => entry.command.emote)?.command.emote ?? null,
       hasHitBall: isPressed('hasHitBall'),
     };
   }

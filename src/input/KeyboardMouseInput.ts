@@ -1,5 +1,6 @@
 import { clampLength, rotate, rotationY, vec3, type Vec3 } from '../shared/math';
 import type { PlayerCommand } from '../simulation/PlayerCommand';
+import { EMOTE_KEY, EmotePicker, type EmoteChoice } from './EmotePicker';
 import type { InputSource } from './InputSource';
 import { KeyboardGuard } from './KeyboardGuard';
 import { MouseCapture } from './MouseCapture';
@@ -12,7 +13,7 @@ export interface LookDelta {
 const MOUSE_SENSITIVITY = 0.0025;
 const GAME_KEYS = new Set(['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 /** Keys that only mean something else to the browser while Ctrl is held. */
-const ACTION_KEYS = new Set(['KeyF', 'KeyQ', 'KeyV', 'KeyE', 'KeyC', 'KeyR', 'KeyG']);
+const ACTION_KEYS = new Set(['KeyF', 'KeyQ', 'KeyV', 'KeyE', 'KeyC', 'KeyR', 'KeyG', EMOTE_KEY]);
 const DEFEND_KEYS = ['ControlLeft', 'ControlRight'];
 const PLAY_KEYS = new Set([...GAME_KEYS, ...ACTION_KEYS, ...DEFEND_KEYS]);
 
@@ -26,6 +27,7 @@ export class KeyboardMouseInput implements InputSource {
   private yaw = 0;
   private pitch = 0;
   private readonly mouse: MouseCapture;
+  private readonly emotes = new EmotePicker();
   private readonly guard = new KeyboardGuard(() => DEFEND_KEYS.some((code) => this.held.has(code)));
   private isPaused = false;
 
@@ -36,8 +38,8 @@ export class KeyboardMouseInput implements InputSource {
   ) {
     this.mouse = new MouseCapture(canvas);
     addEventListener('keydown', (event) => this.handleKeyDown(event));
-    addEventListener('keyup', ({ code }) => this.held.delete(code));
-    addEventListener('blur', () => this.held.clear());
+    addEventListener('keyup', ({ code }) => this.handleKeyUp(code));
+    addEventListener('blur', () => this.letGo());
     addEventListener('mouseup', ({ button }) => this.held.delete(MOUSE_BUTTONS[button] ?? ''));
     addEventListener('mousemove', (event) => this.handleMouseMove(event));
     canvas.addEventListener('mousedown', (event) => this.handleMouseDown(event));
@@ -49,11 +51,17 @@ export class KeyboardMouseInput implements InputSource {
     return !this.isPaused && !this.mouse.isUsable;
   }
 
+  /** The menu of emotes, or `null` while it is closed. */
+  get emoteChoice(): EmoteChoice | null {
+    return this.emotes.choice;
+  }
+
   /** Keys and mouse belong to the page, for example while a menu is open. The player stands still. */
   pause(): void {
     this.isPaused = true;
-    this.held.clear();
+    this.letGo();
     this.pressed.clear();
+    this.emotes.take();
     this.mouse.release();
   }
 
@@ -77,6 +85,7 @@ export class KeyboardMouseInput implements InputSource {
       roulette: this.pressed.has('KeyC'),
       rainbow: this.pressed.has('KeyR'),
       dive: this.pressed.has('KeyG'),
+      emote: this.emotes.take(),
       aimYaw,
     };
     this.pressed.clear();
@@ -110,6 +119,16 @@ export class KeyboardMouseInput implements InputSource {
     this.pressed.add(code);
   }
 
+  private letGo(): void {
+    this.held.clear();
+    this.emotes.close();
+  }
+
+  private handleKeyUp(code: string): void {
+    this.held.delete(code);
+    this.emotes.release(code);
+  }
+
   private handleKeyDown(event: KeyboardEvent): void {
     if (this.isPaused || event.target instanceof HTMLInputElement) return;
     if (GAME_KEYS.has(event.code) || (event.ctrlKey && this.hasAction(event.code))) event.preventDefault();
@@ -119,6 +138,7 @@ export class KeyboardMouseInput implements InputSource {
       this.mouse.handleKey();
       this.guard.claimKeys();
     }
+    if (this.emotes.press(event.code)) return;
     this.shortcuts[event.code]?.();
     this.press(event.code);
   }
@@ -130,12 +150,17 @@ export class KeyboardMouseInput implements InputSource {
   private handleMouseDown({ button }: MouseEvent): void {
     const code = MOUSE_BUTTONS[button];
     if (this.isPaused || !code) return;
-    if (this.mouse.handleClick()) this.press(code);
+    const isForGame = this.mouse.handleClick();
     this.guard.claimKeys();
+    if (!isForGame) return;
+    if (this.emotes.choice) this.emotes.confirm();
+    else this.press(code);
   }
 
   private handleMouseMove({ movementX, movementY }: MouseEvent): void {
     if (this.isPaused || !this.mouse.isUsable) return;
+    // While the menu is open, the mouse points at an emote instead of turning the camera.
+    if (this.emotes.choice) return this.emotes.point(movementX, movementY);
     this.yaw -= movementX * MOUSE_SENSITIVITY;
     this.pitch += movementY * MOUSE_SENSITIVITY;
   }

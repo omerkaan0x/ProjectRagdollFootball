@@ -21,6 +21,6 @@ export class CharacterStateMachine {
     const previous = this.active;
     previous.exit?.();
     this.active = this.states[next];
-    this.active.enter(context, previous.name);
+    this.active.enter(context, previous.name, command);
   }
 }

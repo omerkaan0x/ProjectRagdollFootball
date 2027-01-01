@@ -107,6 +107,7 @@ export const startOnline = async (container: HTMLElement, platform: OnlinePlatfo
     },
     render: (alpha, frameTime) => {
       screen.askForMouse(input.isMouseMissing);
+      screen.showEmotes(input.emoteChoice);
       screen.render(view.show(seconds(), alpha), input.consumeLook(), frameTime);
     },
   }).start();

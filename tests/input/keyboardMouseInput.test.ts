@@ -130,6 +130,55 @@ test('while a menu is open, neither button nor key reaches the player', () => {
   expect(input.sample(0)).toMatchObject({ lob: false, slide: false });
 });
 
+const letGo = (code: string): void => fire('keyup', { code });
+
+test('B held, the mouse moved and B let go picks an emote without turning the camera', () => {
+  const input = createInput();
+  expect(input.emoteChoice).toBeNull();
+  pressKey('KeyB');
+  expect(input.emoteChoice).toEqual({ selected: null });
+  fire('mousemove', { movementX: 50, movementY: 4 });
+  expect(input.emoteChoice).toEqual({ selected: 'backflip' });
+  letGo('KeyB');
+  expect(input.emoteChoice).toBeNull();
+  expect(input.consumeLook().yaw + input.consumeLook().pitch).toBe(0);
+  expect(input.sample(0).emote).toBe('backflip');
+  expect(input.sample(0).emote).toBeNull();
+});
+
+test('after a tap on B, a number or a click picks an emote, and the click does not shoot', () => {
+  const input = createInput();
+  pressKey('KeyB');
+  letGo('KeyB');
+  pressKey('Digit3');
+  expect(input.emoteChoice).toBeNull();
+  expect(input.sample(0).emote).toBe('ropePull');
+  pressKey('KeyB');
+  letGo('KeyB');
+  fire('mousemove', { movementX: -40, movementY: 0 });
+  fire('mousedown', LEFT);
+  expect(input.sample(0)).toMatchObject({ emote: 'shadowBoxing', shoot: false });
+});
+
+test('the player keeps running while the menu of emotes is open', () => {
+  const input = createInput();
+  pressKey('KeyW');
+  pressKey('KeyB');
+  expect(input.sample(0).move.z).toBe(1);
+});
+
+test('another menu or another window closes the menu of emotes', () => {
+  const input = createInput();
+  pressKey('KeyB');
+  fire('blur', {});
+  expect(input.emoteChoice).toBeNull();
+  pressKey('KeyB');
+  pressKey('Digit1');
+  input.pause();
+  input.resume();
+  expect(input.sample(0).emote).toBeNull();
+});
+
 test('the right button does not open the menu of the browser', () => {
   createInput();
   const preventDefault = vi.fn();

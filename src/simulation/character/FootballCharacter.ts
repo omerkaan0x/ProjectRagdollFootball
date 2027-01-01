@@ -77,6 +77,10 @@ export class FootballCharacter {
     return this.parts.states.current.name === 'sliding';
   }
 
+  get isEmoting(): boolean {
+    return this.parts.states.current.name === 'emoting';
+  }
+
   get isUpright(): boolean {
     return this.parts.sensors.chestUp.y > UPRIGHT;
   }

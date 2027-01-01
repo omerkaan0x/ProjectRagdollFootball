@@ -14,7 +14,7 @@ export class SlideTackleRule implements MatchRule {
       const speed = length(horizontal(slider.ragdoll.part('pelvis').linearVelocity()));
       if (!slider.isSliding || speed < this.tuning.tackleSpeed) continue;
       players
-        .filter((other) => other !== slider && other.isControllable && this.hits(slider, other))
+        .filter((other) => other !== slider && (other.isControllable || other.isEmoting) && this.hits(slider, other))
         .forEach((other) => other.shake(1));
     }
   }

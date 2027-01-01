@@ -21,7 +21,7 @@ export const startPractice = async (container: HTMLElement): Promise<void> => {
   const [match, screen] = await Promise.all([
     createMatch(config, [PLAYER, DUMMY], ({ id }) => (id === PLAYER.id ? PLAYER : DUMMY)),
     GameScreen.create(container, config, [
-      ['B', 'Topu ayağına getir'],
+      ['X', 'Topu ayağına getir'],
       ['T', 'Sana havadan top atar (vole, kafa, röveşata)'],
     ]),
   ]);
@@ -46,7 +46,7 @@ export const startPractice = async (container: HTMLElement): Promise<void> => {
   });
 
   const input = new KeyboardMouseInput(screen.canvas, {
-    KeyB: bringBall,
+    KeyX: bringBall,
     KeyT: () => trainer.throwBall(screen.aimYaw),
     KeyH: () => screen.toggleControls(),
   });
@@ -60,6 +60,7 @@ export const startPractice = async (container: HTMLElement): Promise<void> => {
     },
     render: (alpha, frameTime) => {
       screen.askForMouse(input.isMouseMissing);
+      screen.showEmotes(input.emoteChoice);
       screen.render(interpolator.sample(alpha), input.consumeLook(), frameTime);
     },
   }).start();

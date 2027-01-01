@@ -2,6 +2,7 @@ import { cleanName } from '../room/playerName';
 import { parseRoomCode } from '../room/roomCode';
 import { isRecord } from '../shared/isRecord';
 import { clampLength, vec3, wrapAngle, type Vec3 } from '../shared/math';
+import { EMOTE_NAMES, type EmoteName } from '../simulation/character/emotes/Emote';
 import type { PlayerCommand } from '../simulation/PlayerCommand';
 import { TEAMS, type Team } from '../simulation/Team';
 import type { ClientMessage } from './messages';
@@ -75,7 +76,7 @@ const parseText = (
 
 const parseCommand = (value: unknown): PlayerCommand | null => {
   if (!isRecord(value)) return null;
-  const { sprint, shoot, lob, head, juggle, defend, tackle, jump, slide, roulette, rainbow, dive, hasHitBall, aimYaw } = value;
+  const { sprint, shoot, lob, head, juggle, defend, tackle, jump, slide, roulette, rainbow, dive, emote, hasHitBall, aimYaw } = value;
   const move = parseMove(value.move);
   if (!move || !isFiniteNumber(aimYaw)) return null;
   return {
@@ -92,6 +93,7 @@ const parseCommand = (value: unknown): PlayerCommand | null => {
     roulette: roulette === true,
     rainbow: rainbow === true,
     dive: dive === true,
+    emote: isEmote(emote) ? emote : null,
     hasHitBall: hasHitBall === true,
     aimYaw: wrapAngle(aimYaw),
   };
@@ -110,6 +112,8 @@ const parseJson = (text: string): unknown => {
     return null;
   }
 };
+
+const isEmote = (value: unknown): value is EmoteName => EMOTE_NAMES.some((name) => name === value);
 
 const isTeam = (value: unknown): value is Team => TEAMS.some((team) => team === value);
 

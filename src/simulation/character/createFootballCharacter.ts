@@ -18,12 +18,22 @@ import { DribbleController } from './dribble/DribbleController';
 import { Dribbling } from './dribble/Dribbling';
 import { LegGuard } from './dribble/LegGuard';
 import { TouchFootwork } from './dribble/TouchFootwork';
+import { EmoteController } from './emotes/EmoteController';
+import { Backflip } from './emotes/moves/Backflip';
+import { RopePull } from './emotes/moves/RopePull';
+import { ShadowBoxing } from './emotes/moves/ShadowBoxing';
+import { Worm } from './emotes/moves/Worm';
 import { FootballCharacter, type CharacterParts } from './FootballCharacter';
 import { Heading } from './Heading';
 import { JumpController } from './jump/JumpController';
+import { BackflipMotion } from './motion/emotes/BackflipMotion';
+import { RopePullMotion } from './motion/emotes/RopePullMotion';
+import { ShadowBoxingMotion } from './motion/emotes/ShadowBoxingMotion';
+import { WormMotion } from './motion/emotes/WormMotion';
 import { GaitClock } from './motion/GaitClock';
 import { DefenceLayer } from './motion/layers/DefenceLayer';
 import { DribbleLayer } from './motion/layers/DribbleLayer';
+import { EmoteLayer } from './motion/layers/EmoteLayer';
 import { FallenLayer } from './motion/layers/FallenLayer';
 import { GaitLayer } from './motion/layers/GaitLayer';
 import { GetUpLayer } from './motion/layers/GetUpLayer';
@@ -56,6 +66,7 @@ import { RunUp } from './RunUp';
 import { AcrobaticState } from './states/AcrobaticState';
 import { BalancedState } from './states/BalancedState';
 import { CharacterStateMachine } from './states/CharacterStateMachine';
+import { EmotingState } from './states/EmotingState';
 import { FallenState } from './states/FallenState';
 import { GettingUpState } from './states/GettingUpState';
 import { JumpingState } from './states/JumpingState';
@@ -128,6 +139,23 @@ const createParts = (world: PhysicsWorld, config: GameConfig, { position, yaw }:
   const stagger = new StaggerLayer();
   const jump = new JumpController(config.jump, physics.gravity);
   const slide = new SlideController(config.slide);
+  const bodyGrip = new BodyGrip(ragdoll, footballerSkeleton);
+
+  // New emotes go here and into the `EmoteLayer`.
+  const worm = new Worm(config.emotes.worm);
+  const backflip = new Backflip(config.emotes.backflip, physics.gravity);
+  const ropePull = new RopePull(config.emotes.ropePull);
+  const shadowBoxing = new ShadowBoxing(config.emotes.shadowBoxing);
+  const emotes = new EmoteController({ worm, backflip, ropePull, shadowBoxing });
+  const emoteLayer = new EmoteLayer(
+    {
+      worm: new WormMotion(config.emotes.worm, worm),
+      backflip: new BackflipMotion(backflip),
+      ropePull: new RopePullMotion(ropePull),
+      shadowBoxing: new ShadowBoxingMotion(shadowBoxing, footballerLeg),
+    },
+    emotes,
+  );
 
   // New ways to play the ball go here and into the `StrikeLayer`. The first one is used when there is no ball.
   const techniques = [
@@ -163,9 +191,10 @@ const createParts = (world: PhysicsWorld, config: GameConfig, { position, yaw }:
         [stance, gaitLayer, new JumpLayer(config.jump, footballerLeg, jump), strikeLayer, stagger],
         jump,
       ),
-      sliding: new SlidingState([stance, new SlideLayer(slide)], slide, new BodyGrip(ragdoll, footballerSkeleton)),
+      sliding: new SlidingState([stance, new SlideLayer(slide)], slide, bodyGrip),
       fallen: new FallenState([new FallenLayer()], ragdollTuning.fall),
       acrobatic: new AcrobaticState([stance, strikeLayer], config.acrobatics),
+      emoting: new EmotingState([stance, emoteLayer], emotes, bodyGrip),
       gettingUp: new GettingUpState([stance, new GetUpLayer(footballerLeg)], ragdollTuning.fall),
     },
     'balanced',

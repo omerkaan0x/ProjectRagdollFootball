@@ -31,6 +31,7 @@ export class BalancedState implements CharacterState {
     if (context.strikes.isLeaping) return 'acrobatic';
     if (this.isAirborne(context)) return 'balanced';
     if (command.slide) return 'sliding';
+    if (command.emote) return 'emoting';
     return command.jump || context.strikes.wantsJump ? 'jumping' : 'balanced';
   }
 

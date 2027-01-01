@@ -40,6 +40,18 @@ test('a skill is done once per press, and juggling goes on for as long as the ke
   expect(queue.next()).toMatchObject({ juggle: true, roulette: false, rainbow: false });
 });
 
+test('an emote starts once, also when late commands are skipped, and the last one counts', () => {
+  const { queue, push } = createQueue();
+  push(1, { emote: 'worm' });
+  expect(queue.next().emote).toBe('worm');
+  for (let i = 0; i < 5; i++) expect(queue.next().emote).toBeNull();
+  push(1, { emote: 'worm' });
+  push(1, { emote: 'shadowBoxing' });
+  push(3);
+  expect(queue.next().emote).toBe('shadowBoxing');
+  expect(queue.next().emote).toBeNull();
+});
+
 test('a foot goes out once per press, and the stance lasts for as long as the key is held', () => {
   const { queue, push } = createQueue();
   push(1, { defend: true, tackle: true });

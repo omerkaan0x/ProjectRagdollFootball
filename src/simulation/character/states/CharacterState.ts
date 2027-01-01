@@ -7,7 +7,7 @@ import type { Heading } from '../Heading';
 import type { MotionLayer } from '../motion/MotionLayer';
 import type { StrikeController } from '../strike/StrikeController';
 
-export type CharacterStateName = 'balanced' | 'jumping' | 'sliding' | 'fallen' | 'gettingUp' | 'acrobatic';
+export type CharacterStateName = 'balanced' | 'jumping' | 'sliding' | 'fallen' | 'gettingUp' | 'acrobatic' | 'emoting';
 
 export interface StateContext {
   readonly ragdoll: Ragdoll;
@@ -34,7 +34,8 @@ export interface CharacterState {
   readonly standProgress: number;
   /** Set while the move itself decides how fast the body goes, instead of the player. */
   readonly ownVelocity?: Vec3;
-  enter(context: StateContext, previous: CharacterStateName): void;
+  /** `command` is the one that has led to this state. */
+  enter(context: StateContext, previous: CharacterStateName, command: PlayerCommand): void;
   /** Undoes what must not outlast the state. */
   exit?(): void;
   /** Returns the state for the next tick; its own name means no change. */

@@ -10,6 +10,7 @@ const STATE_LABELS: Record<CharacterStateName, string> = {
   fallen: 'Yerde',
   gettingUp: 'Kalkıyor',
   acrobatic: 'Röveşata',
+  emoting: 'Emote',
 };
 
 export type ControlHint = readonly [key: string, action: string];
@@ -30,6 +31,7 @@ const CONTROLS: readonly ControlHint[] = [
   ['V', 'Ayak koy, topu al'],
   ['E', 'Kayarak müdahale (uzun koşunca uzağa)'],
   ['G', 'Kendini at'],
+  ['B', 'Emote menüsü: fareyle seç ya da 1-4'],
   ['Fare', 'Kamera'],
   ['H', 'Bu listeyi kapat / aç'],
 ];
