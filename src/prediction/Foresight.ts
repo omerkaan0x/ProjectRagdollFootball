@@ -1,54 +1,89 @@
-import { ZERO, add, clamp, distance, dot, horizontal, scale, sub, type Vec3 } from '../shared/math';
+import { ZERO, add, horizontal, scale, sub, type Transform, type Vec3 } from '../shared/math';
+import { PART_NAMES, type SkeletonDefinition } from '../simulation/ragdoll/SkeletonDefinition';
 import type { CharacterSnapshot, SimulationSnapshot } from '../simulation/SimulationSnapshot';
+import type { Motion } from './Motion';
 
-/** Ticks over which the speed of a player is measured. In a shorter time every single step would count. */
-const MEASURED_TICKS = 6;
 /** Seconds. Nobody can be expected to run straight on for longer. */
-const MAX_FORESIGHT = 0.25;
+const MAX_FORESIGHT = 0.5;
+/** Ticks over which a change of speed is measured. */
+const MEASURED_TICKS = 4;
+/** Who speeds up, brakes or turns goes on with it for so many seconds, but on average not as strongly any more. */
+const TURNING_TIME = 0.1;
+const TURNING_STRENGTH = 0.5;
 
-/**
- * Knows where the players are running. The newest message is already old when the server carries out the command of
- * this moment, and by then a running player has come a good deal further than the screen shows.
- */
+/** What one message tells about the players. */
+interface News {
+  readonly tick: number;
+  readonly characters: readonly CharacterSnapshot[];
+  /** The centre of mass of everybody: it moves evenly, while arms, legs and hips swing. */
+  readonly centres: ReadonlyMap<string, Vec3>;
+}
+
+/** Guesses where the players are a moment after the newest message, because nobody can stop or turn round at once. */
 export class Foresight {
-  private snapshots: SimulationSnapshot[] = [];
+  private news: News[] = [];
 
-  constructor(private readonly tickTime: number) {}
+  constructor(
+    private readonly tickTime: number,
+    private readonly skeleton: SkeletonDefinition,
+  ) {}
 
-  learn(snapshot: SimulationSnapshot): void {
-    this.snapshots.push(snapshot);
-    while (this.snapshots.length > 1 && this.snapshots[1]!.tick <= snapshot.tick - MEASURED_TICKS) this.snapshots.shift();
+  /** Everybody as the newest message tells. */
+  get newest(): readonly CharacterSnapshot[] {
+    return this.news.at(-1)?.characters ?? [];
+  }
+
+  learn({ tick, characters }: SimulationSnapshot): void {
+    this.news.push({ tick, characters, centres: new Map(characters.map(({ id, parts }) => [id, this.centreOf(parts)])) });
+    while (this.news.length > 1 && this.news[1]!.tick <= tick - MEASURED_TICKS) this.news.shift();
   }
 
   clear(): void {
-    this.snapshots = [];
+    this.news = [];
   }
 
   /** Metres per second over the ground. */
   velocityOf(id: string): Vec3 {
-    const [oldest] = this.snapshots;
-    const newest = this.snapshots.at(-1);
-    const from = oldest?.characters.find((character) => character.id === id);
-    const to = newest?.characters.find((character) => character.id === id);
-    if (!from || !to || newest === oldest) return ZERO;
-    return scale(sub(placeOf(to), placeOf(from)), 1 / ((newest!.tick - oldest!.tick) * this.tickTime));
+    return this.velocityBetween(this.news.at(-2), this.news.at(-1), id);
   }
 
-  /** Metres between the path of a ball and the nearest player other than `ownId`, `seconds` after the newest message. */
-  gapToPath(start: Vec3, way: Vec3, seconds: number, ownId: string): number {
-    const others = this.snapshots.at(-1)?.characters.filter(({ id }) => id !== ownId) ?? [];
+  /** Where everybody is on the ground and how they move there, `seconds` after the newest message. */
+  motionsIn(seconds: number): ReadonlyMap<string, Motion> {
     const time = Math.min(seconds, MAX_FORESIGHT);
-    const gaps = others.map((other) => {
-      const place = add(placeOf(other), scale(this.velocityOf(other.id), time));
-      return distanceToPath(place, horizontal(start), horizontal(way));
-    });
-    return Math.min(...gaps);
+    const turning = Math.min(time, TURNING_TIME);
+    return new Map(
+      this.newest.map(({ id, parts }) => {
+        const velocity = this.velocityOf(id);
+        const change = scale(this.accelerationOf(id), turning);
+        const way = add(scale(velocity, time), scale(change, time - turning / 2));
+        const position = add(horizontal(parts[0]!.position), way);
+        return [id, { position, velocity: time < seconds ? ZERO : add(velocity, change) }];
+      }),
+    );
+  }
+
+  /** m/s² with which the player probably goes on. */
+  private accelerationOf(id: string): Vec3 {
+    const [oldest] = this.news;
+    const [previous, newest] = this.news.slice(-2);
+    if (!oldest || !newest || oldest === previous) return ZERO;
+    // Both are averages, so they belong to the middle of their times.
+    const seconds = ((newest.tick - oldest.tick) * this.tickTime) / 2;
+    const change = sub(this.velocityOf(id), this.velocityBetween(oldest, previous, id));
+    return scale(change, TURNING_STRENGTH / seconds);
+  }
+
+  private velocityBetween(earlier: News | undefined, later: News | undefined, id: string): Vec3 {
+    const from = earlier?.centres.get(id);
+    const to = later?.centres.get(id);
+    if (!from || !to) return ZERO;
+    return scale(sub(to, from), 1 / ((later!.tick - earlier!.tick) * this.tickTime));
+  }
+
+  /** Over the ground. */
+  private centreOf(parts: readonly Transform[]): Vec3 {
+    const masses = parts.map((_, index) => this.skeleton.parts[PART_NAMES[index]!].mass);
+    const total = masses.reduce((sum, mass) => sum + mass, 0);
+    return horizontal(parts.reduce((sum, { position }, index) => add(sum, scale(position, masses[index]! / total)), ZERO));
   }
 }
-
-const placeOf = ({ parts }: CharacterSnapshot): Vec3 => horizontal(parts[0]!.position);
-
-const distanceToPath = (place: Vec3, start: Vec3, way: Vec3): number => {
-  const share = clamp(dot(sub(place, start), way) / Math.max(dot(way, way), 1e-6), 0, 1);
-  return distance(place, add(start, scale(way, share)));
-};

@@ -1,10 +1,11 @@
 import { FixedSteps } from '../shared/FixedSteps';
 
+/** `now` is when the screen refreshes, in seconds. Unlike a look at the clock, it does not depend on how busy the computer is. */
 export interface LoopHandlers {
   /** Runs once per simulation tick. */
-  readonly tick: () => void;
+  readonly tick: (now: number) => void;
   /** Runs once per screen refresh. `alpha` is the share of the next tick that has passed. */
-  readonly render: (alpha: number, frameTime: number) => void;
+  readonly render: (alpha: number, frameTime: number, now: number) => void;
 }
 
 const MAX_FRAME_TIME = 0.1;
@@ -22,15 +23,16 @@ export class GameLoop {
   }
 
   start(): void {
-    this.lastTime = performance.now();
+    this.lastTime = performance.now() / 1000;
     requestAnimationFrame(this.frame);
   }
 
-  private readonly frame = (now: number): void => {
+  private readonly frame = (time: number): void => {
     requestAnimationFrame(this.frame);
-    const frameTime = Math.min((now - this.lastTime) / 1000, MAX_FRAME_TIME);
+    const now = time / 1000;
+    const frameTime = Math.min(now - this.lastTime, MAX_FRAME_TIME);
     this.lastTime = now;
-    for (let due = this.steps.advance(frameTime); due > 0; due--) this.handlers.tick();
-    this.handlers.render(this.steps.progress, frameTime);
+    for (let due = this.steps.advance(frameTime); due > 0; due--) this.handlers.tick(now);
+    this.handlers.render(this.steps.progress, frameTime, now);
   };
 }

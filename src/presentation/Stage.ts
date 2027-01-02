@@ -7,6 +7,7 @@ import {
   PerspectiveCamera,
   Scene,
   WebGLRenderer,
+  type Object3D,
 } from 'three';
 
 const SKY = 0x9fd0ee;
@@ -39,6 +40,18 @@ export class Stage {
 
   render(): void {
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /**
+   * Gets ready to draw the scene, also with `guests` who only join it later. The picture would otherwise stand still
+   * for up to half a second when they first appear.
+   */
+  async warmUp(guests: readonly Object3D[]): Promise<void> {
+    this.scene.add(...guests);
+    await this.renderer.compileAsync(this.scene, this.camera);
+    this.render();
+    this.scene.remove(...guests);
+    this.render();
   }
 
   private addLights(): void {

@@ -19,6 +19,9 @@ const RESPONSE_TIME = 0.5;
  */
 export class PlaybackClock {
   private arrivals: Arrival[] = [];
+  /** The smallest offset of these arrivals. */
+  private fastest = 0;
+  private currentDelay = 0;
   private lastServerTime: number | null = null;
   private shown: number | null = null;
   private lastAdvance = 0;
@@ -30,14 +33,12 @@ export class PlaybackClock {
    * before it is on the screen, so rare snapshots need more time as well as late ones.
    */
   get delay(): number {
-    if (this.arrivals.length === 0) return 0;
-    const { fastest } = this;
-    const waits = this.arrivals.map(({ offset, gap }) => offset - fastest + gap).sort((a, b) => a - b);
-    return Math.min(waits[Math.ceil((waits.length - 1) * this.tuning.onTimeShare)]!, this.tuning.maxDelay);
+    return this.currentDelay;
   }
 
   reset(): void {
     this.arrivals = [];
+    this.fastest = this.currentDelay = 0;
     this.lastServerTime = this.shown = null;
   }
 
@@ -47,6 +48,7 @@ export class PlaybackClock {
     this.lastServerTime = serverTime;
     this.arrivals.push({ at: now, offset: now - serverTime, gap });
     this.arrivals = this.arrivals.filter(({ at }) => now - at <= this.tuning.memory);
+    this.judgeArrivals();
   }
 
   /** The server time to show. Waits at `newest`, the last moment that is known. */
@@ -64,7 +66,11 @@ export class PlaybackClock {
     return this.shown;
   }
 
-  private get fastest(): number {
-    return Math.min(...this.arrivals.map(({ offset }) => offset));
+  /** Only once per snapshot: a fast screen asks for the time much more often. */
+  private judgeArrivals(): void {
+    const { onTimeShare, maxDelay } = this.tuning;
+    this.fastest = Math.min(...this.arrivals.map(({ offset }) => offset));
+    const waits = this.arrivals.map(({ offset, gap }) => offset - this.fastest + gap).sort((a, b) => a - b);
+    this.currentDelay = Math.min(waits[Math.ceil((waits.length - 1) * onTimeShare)]!, maxDelay);
   }
 }

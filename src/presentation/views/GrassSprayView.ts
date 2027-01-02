@@ -30,18 +30,24 @@ export class GrassSprayView extends InstancedMesh implements SnapshotView {
   private readonly traces = new Map<string, Vec3>();
   private next = 0;
   private lastTick = 0;
+  /** The tick in which the newest blade was thrown up. */
+  private lastThrow = -Infinity;
 
   constructor() {
     super(new TetrahedronGeometry(0.035), new MeshLambertMaterial(), MAX_BLADES);
     this.frustumCulled = false;
     for (let i = 0; i < MAX_BLADES; i++) this.setColorAt(i, new Color(COLOURS[i % COLOURS.length]));
+    this.place(0);
   }
 
   update(snapshot: SimulationSnapshot): void {
     const ticks = snapshot.tick - this.lastTick;
     this.lastTick = snapshot.tick;
     if (ticks > 0) this.plough(snapshot, ticks);
-    this.place(snapshot.tick);
+    // Most of the time nobody slides, and then there is nothing to send to the graphics card.
+    const age = (snapshot.tick - this.lastThrow) / TICKS_PER_SECOND;
+    this.visible = age >= 0 && age < LIFETIME;
+    if (this.visible) this.place(snapshot.tick);
   }
 
   private plough({ characters, tick }: SimulationSnapshot, ticks: number): void {
@@ -67,6 +73,7 @@ export class GrassSprayView extends InstancedMesh implements SnapshotView {
       velocity: vec3((x - before.x) * share + spread(2.4), 1.2 + Math.random() * 1.8, (z - before.z) * share + spread(2.4)),
     };
     this.next = (this.next + 1) % MAX_BLADES;
+    this.lastThrow = tick;
   }
 
   private place(tick: number): void {

@@ -1,4 +1,4 @@
-import { distance, lerpVec, slerp, type Transform } from '../shared/math';
+import { add, distance, lerpVec, slerp, type Transform, type Vec3 } from '../shared/math';
 import type { CharacterSnapshot, SimulationSnapshot } from './SimulationSnapshot';
 
 /** Nothing moves this far between two snapshots, so it was put there, like the ball after a goal. */
@@ -20,6 +20,12 @@ export const blendSnapshots = (from: SimulationSnapshot, to: SimulationSnapshot,
 export const blendCharacters = (from: CharacterSnapshot, to: CharacterSnapshot, t: number): CharacterSnapshot => ({
   ...to,
   parts: to.parts.map((part, index) => blendTransforms(from.parts[index]!, part, t)),
+});
+
+/** The same pose at another place. */
+export const shiftCharacter = (character: CharacterSnapshot, offset: Vec3): CharacterSnapshot => ({
+  ...character,
+  parts: character.parts.map(({ position, rotation }) => ({ position: add(position, offset), rotation })),
 });
 
 export const blendTransforms = (from: Transform, to: Transform, t: number): Transform =>

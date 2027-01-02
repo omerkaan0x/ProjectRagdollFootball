@@ -30,6 +30,7 @@ export class NameTagView extends Sprite implements PlayerView {
     this.renderOrder = 1;
     // Culling does not know that the name keeps its size far away.
     this.frustumCulled = false;
+    this.write(nameOf(characterId));
   }
 
   update({ characters }: SimulationSnapshot): void {

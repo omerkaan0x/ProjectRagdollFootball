@@ -101,14 +101,14 @@ export const startOnline = async (container: HTMLElement, platform: OnlinePlatfo
   monitor?.start();
 
   new GameLoop(tickTime, {
-    tick: () => {
-      const { sequence, command } = view.tick(input.sample(screen.aimYaw), seconds());
+    tick: (now) => {
+      const { sequence, command } = view.tick(input.sample(screen.aimYaw), now);
       if (room.isPlaying) connection.send(sequence, command);
     },
-    render: (alpha, frameTime) => {
+    render: (alpha, frameTime, now) => {
       screen.askForMouse(input.isMouseMissing);
       screen.showEmotes(input.emoteChoice);
-      screen.render(view.show(seconds(), alpha), input.consumeLook(), frameTime);
+      screen.render(view.show(now, alpha), input.consumeLook(), frameTime);
     },
   }).start();
 };

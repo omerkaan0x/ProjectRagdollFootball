@@ -50,6 +50,12 @@ export class BallFollower {
     this.waited = 0;
   }
 
+  /** The ball is not the player's to follow any more. */
+  forget(): void {
+    this.sinceTouch = Infinity;
+    this.waited = 0;
+  }
+
   /** The velocity that keeps the ball in reach of the feet, or `null` if the player is free to go anywhere. */
   course(ball: BallSituation): Vec3 | null {
     if (!this.hasBall(ball)) return null;

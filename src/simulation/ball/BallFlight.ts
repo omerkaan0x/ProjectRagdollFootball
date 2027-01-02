@@ -8,6 +8,12 @@ const MIN_BOUNCE_SPEED = 0.6;
 const SKID_LOSS = 2 / 7;
 const AIMING_ROUNDS = 4;
 
+/** Where a ball is and how it moves. */
+export interface BallMotion {
+  readonly position: Vec3;
+  readonly velocity: Vec3;
+}
+
 /** Foretells the path of a ball that nobody touches: through the air, bouncing and rolling. */
 export class BallFlight {
   private readonly rolling: BallRoll;
@@ -22,19 +28,14 @@ export class BallFlight {
 
   /** One place per tick, starting with where the ball is now. */
   path(position: Vec3, velocity: Vec3, seconds: number): readonly Vec3[] {
-    const places = [position];
-    let place = position;
-    let speed = velocity;
-    for (let tick = Math.ceil(seconds / this.dt); tick > 0; tick--) {
-      speed = this.isRolling(place, speed) ? this.roll(speed) : this.fall(speed);
-      place = add(place, scale(speed, this.dt));
-      if (place.y < this.tuning.radius) {
-        place = vec3(place.x, this.tuning.radius, place.z);
-        speed = this.bounce(speed);
-      }
-      places.push(place);
-    }
-    return places;
+    return this.follow({ position, velocity }, Math.ceil(seconds / this.dt)).map((ball) => ball.position);
+  }
+
+  /** The ball now and after each of so many ticks. */
+  follow(ball: BallMotion, ticks: number): readonly BallMotion[] {
+    const motions = [ball];
+    for (let tick = 0; tick < ticks; tick++) motions.push(this.advance(motions[tick]!));
+    return motions;
   }
 
   /** The velocity with which a ball comes past `target` after some seconds. */
@@ -45,6 +46,13 @@ export class BallFlight {
       velocity = add(velocity, scale(sub(target, this.path(from, velocity, seconds).at(-1)!), 1 / seconds));
     }
     return velocity;
+  }
+
+  private advance({ position, velocity }: BallMotion): BallMotion {
+    const speed = this.isRolling(position, velocity) ? this.roll(velocity) : this.fall(velocity);
+    const { x, y, z } = add(position, scale(speed, this.dt));
+    const { radius } = this.tuning;
+    return y < radius ? { position: vec3(x, radius, z), velocity: this.bounce(speed) } : { position: vec3(x, y, z), velocity: speed };
   }
 
   private isRolling({ y }: Vec3, velocity: Vec3): boolean {

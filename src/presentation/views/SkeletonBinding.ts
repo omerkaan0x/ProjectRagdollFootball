@@ -1,4 +1,4 @@
-import { Quaternion, Vector3, type Object3D } from 'three';
+import { Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 import type { Transform } from '../../shared/math';
 import { PART_NAMES, type PartName, type SkeletonDefinition } from '../../simulation/ragdoll/SkeletonDefinition';
 
@@ -27,38 +27,44 @@ interface BoundBone {
   readonly bone: Object3D;
   readonly partIndex: number;
   readonly restRotation: Quaternion;
+  /** Its rotation in the world. */
+  readonly rotation: Quaternion;
+  /** The rotation in the world of what it hangs on: of another bone, or of the model. */
+  readonly parentRotation: Quaternion;
 }
 
 /** Copies body rotations to the bones of the visible model. Bone lengths stay as modelled. */
 export class SkeletonBinding {
   private readonly bones: readonly BoundBone[];
   private readonly rootOffset: Vector3;
+  /** From the world to the model, which itself never moves. */
+  private readonly toModel: Matrix4;
   private readonly rotation = new Quaternion();
-  private readonly parentRotation = new Quaternion();
 
   /** `model` must still be in its T-pose at the origin. */
   constructor(model: Object3D, skeleton: SkeletonDefinition) {
     model.updateMatrixWorld(true);
+    const rotations = new Map<Object3D, Quaternion>();
     this.bones = BONE_PARTS.map(([name, part]) => {
       const bone = model.getObjectByName(name);
       if (!bone) throw new Error(`The model has no bone called "${name}"`);
-      return { bone, partIndex: PART_NAMES.indexOf(part), restRotation: bone.getWorldQuaternion(new Quaternion()) };
+      const rotation = bone.getWorldQuaternion(new Quaternion());
+      rotations.set(bone, rotation);
+      const parentRotation = rotations.get(bone.parent!) ?? bone.parent!.getWorldQuaternion(new Quaternion());
+      return { bone, partIndex: PART_NAMES.indexOf(part), restRotation: rotation.clone(), rotation, parentRotation };
     });
-    const hips = this.bones[0]!.bone.getWorldPosition(new Vector3());
-    this.rootOffset = hips.sub(new Vector3().copy(skeleton.parts.pelvis.origin));
+    const { bone: hips } = this.bones[0]!;
+    this.rootOffset = hips.getWorldPosition(new Vector3()).sub(new Vector3().copy(skeleton.parts.pelvis.origin));
+    this.toModel = hips.parent!.matrixWorld.clone().invert();
   }
 
   apply(parts: readonly Transform[]): void {
-    this.bones.forEach(({ bone, partIndex, restRotation }, index) => {
-      const part = parts[partIndex]!;
-      const parent = bone.parent!;
-      if (index === 0) {
-        bone.position.copy(this.rootOffset).applyQuaternion(this.rotation.copy(part.rotation)).add(part.position as Vector3);
-        parent.worldToLocal(bone.position);
-      }
-      parent.getWorldQuaternion(this.parentRotation).invert();
-      bone.quaternion.copy(this.parentRotation).multiply(this.rotation.copy(part.rotation)).multiply(restRotation);
-      bone.updateMatrixWorld(true);
-    });
+    const { bone: hips, partIndex: pelvis } = this.bones[0]!;
+    const { position, rotation: turn } = parts[pelvis]!;
+    hips.position.copy(this.rootOffset).applyQuaternion(this.rotation.copy(turn)).add(position as Vector3).applyMatrix4(this.toModel);
+    for (const { bone, partIndex, restRotation, rotation, parentRotation } of this.bones) {
+      rotation.copy(parts[partIndex]!.rotation).multiply(restRotation);
+      bone.quaternion.copy(parentRotation).invert().multiply(rotation);
+    }
   }
 }

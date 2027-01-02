@@ -1,4 +1,4 @@
-import { compose, horizontal, length, rotationX, rotationY, rotationZ, type Vec3 } from '../../shared/math';
+import { ZERO, compose, horizontal, length, rotationX, rotationY, rotationZ, type Vec3 } from '../../shared/math';
 import type { RigidBody } from '../physics/RigidBody';
 import type { StartingPlace } from '../pitch/startingPlace';
 import type { PlayerCommand } from '../PlayerCommand';
@@ -145,6 +145,16 @@ export class FootballCharacter {
     this.parts.ballHandler.loseBall(seconds);
   }
 
+  /** The foot has met the ball without this copy of the player having noticed. */
+  takeOverBall(ball: RigidBody): void {
+    this.parts.ballHandler.takeOver(ball);
+  }
+
+  /** The last touch of the ball does not count: the player is free to go anywhere. */
+  forgetTouch(): void {
+    this.parts.ballHandler.forgetTouch();
+  }
+
   /** Takes balance away: 1 makes a standing player fall. */
   shake(shock: number): void {
     this.parts.balance.shake(shock);
@@ -153,6 +163,13 @@ export class FootballCharacter {
   /** Moves the whole body without changing its pose or its speed. */
   shift(offset: Vec3): void {
     PART_NAMES.forEach((name) => this.parts.ragdoll.part(name).shift(offset));
+  }
+
+  /** Carries on as if the player had been running like this for a while. */
+  setPace(velocity: Vec3): void {
+    const { ragdoll, planner } = this.parts;
+    planner.reset(velocity);
+    PART_NAMES.forEach((name) => ragdoll.part(name).setVelocity(velocity, ZERO));
   }
 
   /** Moves the legs ahead or back in their stride, without changing where the player goes. */

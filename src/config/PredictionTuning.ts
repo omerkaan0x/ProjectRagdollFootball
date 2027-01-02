@@ -4,8 +4,12 @@ export interface PredictionTuning {
   enabled: boolean;
   /** Seconds a new prediction runs unseen, until the body stands properly. */
   readonly settleTime: number;
-  /** Seconds in which the picture changes between the prediction and the server's version. */
+  /** Seconds in which the pose changes between the prediction and the server's version. */
   readonly fadeTime: number;
+  /** Seconds in which the picture of the own player and of the ball glides to its new place after every correction. */
+  readonly glideTime: number;
+  /** The same for the other players when they run differently than expected. */
+  readonly otherGlideTime: number;
 
   /** Metres. Smaller differences to the server are left alone. */
   readonly tolerance: number;
@@ -15,7 +19,7 @@ export interface PredictionTuning {
   readonly maxCorrectionSpeed: number;
   /** Strides per second by which the legs may move faster or slower to get back in step with the server. */
   readonly maxStrideCorrection: number;
-  /** Metres. With a larger difference the prediction starts again. */
+  /** Metres. A larger difference is made up at once. */
   readonly maxError: number;
   /** Seconds in which prediction and server may disagree about falling and standing. */
   readonly maxDisagreement: number;
@@ -28,19 +32,19 @@ export interface PredictionTuning {
   readonly strikeGrace: number;
   /** Seconds after which the server's ball wins, even if the player still has the predicted one. */
   readonly maxBallDoubt: number;
-  /** Seconds in which the picture changes between the predicted ball and the server's. */
-  readonly ballFadeTime: number;
-  /** Seconds in which a corrected ball glides to its new place on the screen. */
-  readonly ballGlideTime: number;
+  /** Metres. Two balls that are closer to each other are left alone: then only the feet move the predicted one. */
+  readonly ballTolerance: number;
+  /** Seconds in which most of a larger difference between the two balls is made up while the player has both of them. */
+  readonly ballSyncTime: number;
+  /** Metres from which such a difference is made up at once. */
+  readonly maxBallOffset: number;
+  /** m/s by which the two balls differ when a foot has met only one of them. Then the server's one counts at once. */
+  readonly touchTolerance: number;
 
-  /** Metres between a shot and where another player will be, within which the shot is likely to be met by that player. */
-  readonly contestRange: number;
-  /** Metres between the two versions of the ball from which a shot next to another player is doubtful. */
-  readonly contestDrift: number;
-  /** Share of its speed with which such a shot is shown until the server has confirmed it. */
-  readonly contestedPace: number;
   /** Seconds to look ahead to see whether the ball gets away from the player, towards somebody else. */
   readonly slipTime: number;
+  /** Metres between a shot and the place where somebody else stands from which four out of five do not get past. */
+  readonly catchingReach: number;
 
   /** Other players closer than this (metres) are solid in the prediction. */
   readonly bodyRange: number;
@@ -48,23 +52,25 @@ export interface PredictionTuning {
 
 export const createPredictionTuning = (): PredictionTuning => ({
   enabled: true,
-  settleTime: 0.4,
+  settleTime: 0.25,
   fadeTime: 0.15,
+  glideTime: 0.35,
+  otherGlideTime: 0.45,
   tolerance: 0.05,
-  correctionTime: 0.3,
+  correctionTime: 0.1,
   maxCorrectionSpeed: 6,
   maxStrideCorrection: 0.5,
-  maxError: 3,
+  maxError: 1.5,
   maxDisagreement: 0.12,
   ballReach: 1.7,
   contactGrace: 8,
   strikeGrace: 3,
   maxBallDoubt: 0.3,
-  ballFadeTime: 0.25,
-  ballGlideTime: 0.25,
-  contestRange: 1.5,
-  contestDrift: 1,
-  contestedPace: 0.5,
+  ballTolerance: 0.05,
+  ballSyncTime: 0.15,
+  maxBallOffset: 0.5,
+  touchTolerance: 2,
   slipTime: 0.2,
+  catchingReach: 0.45,
   bodyRange: 3.5,
 });

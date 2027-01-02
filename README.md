@@ -62,7 +62,7 @@ gönderir, hat boşalınca yeniden hızlanır. Sunucunun adımlarını `ExactAla
 
 Kendi oyuncun sunucuyu beklemez: `src/prediction` senin tuşlarını küçük bir yerel sahada hemen uygular. Her tuş
 kaydı numaralıdır; sunucu hangisini işlediğini geri bildirir ve aradaki fark yumuşakça kapanır. Top ayağındayken
-tek başına düzeltilmez, yalnızca oyuncuyla birlikte kayar. Devrilmeye hep sunucu karar verir. Sayılar
+oyuncuyla birlikte kayar ve birkaç santimlik fark düzeltilmez. Devrilmeye hep sunucu karar verir. Sayılar
 `src/config/PredictionTuning.ts` içinde.
 
 Topa hangi ayağın ne zaman değeceği adım döngüsüne bağlıdır. İki taraf farklı adımda olsaydı toplar birkaç dokunuşta
@@ -75,9 +75,15 @@ Top yine de iki tarafta tam aynı yerde durmaz ve ayak ekranda topa değerken su
 vuruşu da bildirir (`hasHitBall`). `StrikeReferee` top sunucuda da o oyuncudaysa vuruşu sayar, rakip topa belirgin
 biçimde daha yakınsa saymaz. Ayak koymada yalnızca sunucu karar verir. Sayılar `src/config/StrikeClaimTuning.ts` içinde.
 
-Ekrandaki rakip gerçek yerinin biraz gerisindedir. `Foresight` koştuğu yöne bakıp şutu kesebilecek biri var mı diye
-hesaplar; varsa top, sunucu onaylayana kadar ekranda daha yavaş uçar (`BallGlide`) ve kesilirse daha az geri döner. Topun
-yeri düzeltilince görüntü ne sıçrar ne de bir anda hız değiştirir; `BallGlide` onu yay gibi doğru yola götürür.
+Kendi oyuncun sunucunun bildirdiğinden ileridedir. Ekrandaki her şey aynı ana ait olsun diye top ve diğer oyuncular da
+bildirildikleri yerde değil, şimdi oldukları yerde gösterilir; yalnızca duruşları biraz eskidir:
+
+- `Foresight` herkesin şimdi nerede olduğunu ağırlık merkezinin hızından hesaplar. Yanılırsa `Whereabouts` o oyuncuyu
+  yumuşakça doğru yere götürür.
+- `PredictedBall` topun geçmişini tutar. Sunucu topun başka yerde olduğunu söylerse bütün geçmiş düzeltilir, `BallFlight`
+  ve `Boards` topu bugüne getirir. Oyunda topu yine yalnızca ayaklar hareket ettirir; bu, tarayıcıdaki kopyayı sunucudakine uydurur.
+- Bir şey düzeltilince görüntü sıçramaz, `GlidingPlace` onu yay gibi doğru yere götürür. Yalnızca çarpan top bir anda döner.
+- Rakibin ayaklarının dibine giren şut orada kalır (`catchingReach`). Geçip geçmediğini sonunda sunucu söyler.
 
 Geliştirme sırasında sağ üstteki **Ağ** paneli ping'i ve veri miktarını gösterir; ek ping, dalgalanma ve kayıp ile
 kötü bir bağlantıyı taklit eder. **Tuşa anında tepki** kutusu önden hesabı açıp kapatır. Panel yayın sürümünde yoktur.

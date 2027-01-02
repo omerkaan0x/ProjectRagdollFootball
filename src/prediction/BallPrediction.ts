@@ -1,78 +1,50 @@
 import type { PredictionTuning } from '../config/PredictionTuning';
-import { add, distance, length, scale, smoothstep, sub, vec3, type Transform, type Vec3 } from '../shared/math';
-import type { BallSnapshot, CharacterSnapshot, SimulationSnapshot } from '../simulation/SimulationSnapshot';
-import { BallGlide } from './BallGlide';
-import type { Foresight } from './Foresight';
-import type { PlayerPrediction } from './PlayerPrediction';
+import { ZERO, dampFactor, distance, horizontal, length, scale, sub } from '../shared/math';
+import type { BallSnapshot, SimulationSnapshot } from '../simulation/SimulationSnapshot';
+import { gapBetween, type BallReader } from './BallReader';
+import { differenceBetween, shareOf, type BallState } from './BallState';
+import type { GlidingPlace } from './GlidingPlace';
+import type { PredictedBall } from './PredictedBall';
 import type { PredictedWorld } from './PredictedWorld';
-import type { PredictionRecord } from './PredictionHistory';
-import { Tracked } from './Tracked';
+import type { Correction, PlayerPrediction } from './PlayerPrediction';
 
 /** Metres between two answers of the server that no ball can roll: it was put there, like after a goal. */
 const TELEPORT_DISTANCE = 3;
-/** Metres by which another player has to be closer to the ball to count as the one who has it. */
-const RIVAL_MARGIN = 0.3;
-/** Seconds by which a shot may leave the foot earlier or later on the server and still be the same shot. */
-const TIMING_TOLERANCE = 0.15;
-/** m/s by which the server's ball may fly differently and still be the same shot. Any more and somebody has met it. */
-const SHOT_TOLERANCE = 4;
-/** m/s below which a shot is over. From then on it makes no difference which ball is shown. */
+/** m/s below which a shot is over. */
 const SHOT_END_SPEED = 3;
-/** m/s by which a ball is faster than the player when it has been sent away and not just touched. */
-const SENT_AWAY_SPEED = 5;
-/** Seconds of its way in which a shot can still be met before the player learns of it. */
-const CONTESTED_TIME = 0.2;
 
 /**
- * A ball that flies away after a strike of the player.
- * - `contested`: somebody else may have met it, and the server has not answered yet.
- * - `clear`: nobody has met it as far as is known.
- */
-type Shot = 'none' | 'contested' | 'clear';
-
-/**
- * Keeps the predicted ball close to the one on the server.
- * As long as the player has the ball in both versions, it is left alone: only the feet move it, and it goes
- * wherever the player is moved. Once the server says that somebody else has it, that is believed at once. A shot is shown until the server tells of somebody who has met it; when that is likely,
- * it is shown more slowly so that it has less far to come back. In every other case the server's ball wins.
+ * Keeps the predicted ball close to the one on the server. It is the ball of this moment: what the server tells is
+ * older, and everything that has happened here since then is added to it.
+ * As long as the player has the ball in both versions, the feet move it, and small differences are made up gently. In
+ * every other case the server's ball wins, unless the server may still be about to agree with what the player has done.
  */
 export class BallPrediction {
-  readonly position = new Tracked();
-  readonly velocity = new Tracked();
-  readonly spin = new Tracked();
-  private weight = 0;
+  /** Seconds for which the two versions have disagreed. */
   private doubt = 0;
   private contacts = 0;
+  /** The command with the last contact. */
+  private lastContact = -Infinity;
   /** The first command after the last contact for which the server should agree about it. */
   private judgedFrom = -Infinity;
-  /** The player was the last one to play the ball. */
-  private isOwnBall = false;
-  /** The player has the ball on the server. */
-  private isOwner = false;
-  /** Somebody else has the ball on the server. */
-  private isTaken = false;
   /** The first command for which the server should agree that the player has won the ball off somebody. */
   private wonFrom = -Infinity;
-  private shot: Shot = 'none';
-  /** The last command that the server has answered. */
-  private answered = 0;
-  /** Metres between the two versions of the ball while another player is next to it. */
-  private drift = 0;
+  /** Somebody else has the ball on the server. */
+  private isTaken = false;
+  /** The ball flies away after a strike of the player. */
+  private hasShot = false;
   private lastServerBall: BallSnapshot | null = null;
-  private readonly glide: BallGlide;
 
   constructor(
     private readonly tuning: PredictionTuning,
     private readonly world: PredictedWorld,
+    private readonly ball: PredictedBall,
     private readonly player: PlayerPrediction,
-    private readonly foresight: Foresight,
-  ) {
-    this.glide = new BallGlide(tuning.ballGlideTime, world.ballRadius);
-  }
+    private readonly reader: BallReader,
+  ) {}
 
-  /** 0 = show the server's ball, 1 = show the predicted one. */
-  get visibility(): number {
-    return smoothstep(0, 1, this.weight);
+  get picture(): GlidingPlace {
+    return this.ball.picture;
   }
 
   /** Whether the ball has to be left alone because it belongs to somebody else. */
@@ -80,179 +52,144 @@ export class BallPrediction {
     return this.isTaken;
   }
 
+  /** The next ball has nothing to do with the last one. */
+  reset(): void {
+    this.ball.reset();
+    this.isTaken = this.hasShot = false;
+    this.lastContact = this.judgedFrom = this.wonFrom = -Infinity;
+    this.lastServerBall = null;
+  }
+
+  /** The player has been moved. A ball at the feet keeps its place there, on the screen as well. */
+  goAlong({ step, isAtOnce }: Correction): void {
+    const way = this.isAtFeet ? step : ZERO;
+    if (length(way) > 0) this.ball.shift(way);
+    if (isAtOnce) this.picture.compensate(way);
+    this.picture.carry(isAtOnce ? ZERO : scale(way, 1 / this.world.dt));
+  }
+
+  /** Looks at what the step for command `sequence` did. */
+  advance(sequence: number, dt: number): void {
+    const { player, ball } = this.world;
+    const contacts = player?.ballContacts ?? 0;
+    if (contacts > this.contacts) {
+      // Only the server knows whether a tackle has won the ball.
+      this.hasShot = player!.hasJustStruckBall && !player!.hasJustWonBall;
+      this.lastContact = sequence;
+      this.judgedFrom = sequence + (this.hasShot ? this.tuning.strikeGrace : this.tuning.contactGrace);
+      // Until the answer comes, the tackle counts as a success.
+      if (this.isTaken || player!.hasJustWonBall) this.wonFrom = this.judgedFrom;
+      this.isTaken = false;
+    }
+    this.contacts = contacts;
+    if (length(ball.velocity) < SHOT_END_SPEED) this.hasShot = false;
+    if (this.hasShot) this.letOthersCatch();
+    this.ball.advance(sequence, dt);
+  }
+
+  /** `answered`: the last command that the server had carried out then, or `null` if there was none yet. */
+  compare(snapshot: SimulationSnapshot, answered: number | null, elapsed: number): void {
+    const { ball: server, owner } = snapshot;
+    const predicted = answered === null ? null : this.ball.stateAfter(answered);
+    const canCompare = predicted !== null && this.hasMovedTo(server, elapsed);
+    this.lastServerBall = server;
+    const isOfOther = owner !== null && owner !== this.world.player?.id;
+    this.isTaken = isOfOther && (!canCompare || answered! >= this.wonFrom);
+    if (canCompare) {
+      this.judge(snapshot, answered!, predicted, elapsed);
+      return;
+    }
+    this.hasShot = false;
+    this.ball.startFrom(server, answered);
+  }
+
   /** Whether the ball lies at the feet of the predicted player and is theirs to play. */
-  get isAtFeet(): boolean {
+  private get isAtFeet(): boolean {
     const { player, ball } = this.world;
     if (!player || this.isTaken) return false;
     return gapBetween(ball.position, player.ragdoll.part('pelvis').position()) < this.tuning.ballReach;
   }
 
-  /** The predicted ball as it should look on the screen. */
-  get picture(): Transform {
-    const { position, rotation } = this.world.ball;
-    return { position: this.glide.shown(position), rotation };
+  /** Hardly any shot gets past the feet of somebody it comes close to. The server tells when one does. */
+  private letOthersCatch(): void {
+    const catcher = this.world.otherWithin(this.tuning.catchingReach);
+    if (!catcher) return;
+    this.hasShot = false;
+    this.world.placeBall(this.world.ball.position, catcher.velocity, ZERO);
   }
 
-  reset(): void {
-    this.weight = 0;
-    this.isOwnBall = false;
-    this.isOwner = this.isTaken = false;
-    this.shot = 'none';
-    this.drift = 0;
-    this.judgedFrom = this.wonFrom = -Infinity;
-    this.glide.reset();
-    this.lastServerBall = null;
-  }
-
-  /** Looks at what the step for command `sequence` did. `view` is the picture of the server's version. */
-  advance(sequence: number, view: SimulationSnapshot | null, dt: number): void {
-    const { player, ball } = this.world;
-    const contacts = player?.ballContacts ?? 0;
-    if (contacts > this.contacts) {
-      this.isOwnBall = true;
-      // Only the server knows whether a tackle has won the ball.
-      const isShot = player!.hasJustStruckBall && !player!.hasJustWonBall;
-      this.judgedFrom = sequence + (isShot ? this.tuning.strikeGrace : this.tuning.contactGrace);
-      // Until the answer comes, the tackle counts as a success.
-      if (this.isTaken || player!.hasJustWonBall) this.wonFrom = this.judgedFrom;
-      this.isTaken = false;
-      this.shot = !isShot ? 'none' : this.isContested((sequence - this.answered) * dt) ? 'contested' : 'clear';
-    }
-    this.contacts = contacts;
-    if (length(ball.velocity) < SHOT_END_SPEED) this.shot = 'none';
-    if (this.shot === 'contested') this.glide.fallBehind(ball.velocity, this.tuning.contestedPace, dt);
-    else this.glide.catchUp(dt);
-    const change = dt / this.tuning.ballFadeTime;
-    this.weight = this.isInCharge(view) ? Math.min(1, this.weight + change) : Math.max(0, this.weight - change);
-  }
-
-  compare(snapshot: SimulationSnapshot, record: PredictionRecord | null, elapsed: number): void {
-    const { ball: server } = snapshot;
-    const wasPutElsewhere = this.isTeleport(server, elapsed);
-    this.lastServerBall = server;
-    this.isOwner = snapshot.owner !== null && snapshot.owner === this.world.player?.id;
-    if (!record || wasPutElsewhere) {
-      this.follow(server);
-      if (wasPutElsewhere) this.reset();
-      this.isTaken = this.belongsToOther(snapshot);
-      return;
-    }
-    this.answered = record.sequence;
-    this.isTaken = this.belongsToOther(snapshot) && record.sequence >= this.wonFrom;
-    if (this.isTaken) this.isOwnBall = false;
-    const predicted = this.position.read(record.ball);
-    this.drift = this.isNextToOther(snapshot) ? distance(server.position, predicted) : 0;
+  private judge(snapshot: SimulationSnapshot, answered: number, predicted: BallState, elapsed: number): void {
+    const { player } = this.world;
     // The server may meet the ball a little earlier or later. Judge the result, not the moment.
-    const isTooEarly = record.sequence < this.judgedFrom;
-    const hasLeft = this.shot !== 'none' && !isTooEarly;
-    const isAtFeet = !hasLeft && gapBetween(predicted, this.player.track.read(record.player)) < this.tuning.ballReach;
-    if (!this.isTaken && isAtFeet && this.hasBall(snapshot)) {
+    const isTooEarly = answered < this.judgedFrom;
+    // The player has met the ball here only, and would now run after it instead of going where the keys say.
+    if (player && snapshot.owner !== player.id && !isTooEarly) player.forgetTouch();
+    const isAtFeet = (!this.hasShot || isTooEarly) && this.wasAtFeet(answered, predicted);
+    if (!this.isTaken && isAtFeet && player && this.reader.hasBall(snapshot, player.id)) {
       this.doubt = 0;
+      // What the player still has to be moved takes the ball along.
+      const position = sub(snapshot.ball.position, this.player.remaining);
+      this.keepInStep({ ...snapshot.ball, position }, answered, predicted, elapsed);
       return;
     }
     this.doubt += elapsed;
     const mayStillAgree = (isAtFeet || isTooEarly) && !this.isTaken;
-    if (mayStillAgree && this.doubt < this.patience(snapshot, isTooEarly)) return;
-    const offset = sub(server.position, predicted);
-    const velocityChange = sub(server.velocity, this.velocity.read(record.ballVelocity));
-    const isSomewhereElse = length(offset) > this.tuning.ballReach + length(server.velocity) * TIMING_TOLERANCE;
-    if (isSomewhereElse && this.isNextToOther(snapshot)) this.isOwnBall = false;
-    if (!this.isOwnBall || length(velocityChange) > SHOT_TOLERANCE) this.shot = 'none';
-    else if (hasLeft) this.shot = 'clear';
-    this.correct(offset, velocityChange, sub(server.spin, this.spin.read(record.ballSpin)));
+    if (mayStillAgree && this.doubt < this.patienceWith(snapshot, isTooEarly)) return;
+    this.agreeWith(snapshot.ball, answered, predicted);
   }
 
-  /** Without a prediction to compare with, the server's ball is taken as it is. */
-  private follow(server: BallSnapshot): void {
-    const { position, velocity, spin } = this.world.ball;
-    this.correct(sub(server.position, position), sub(server.velocity, velocity), sub(server.spin, spin));
+  /**
+   * Both versions of the player have the ball. As long as both balls do the same, only the feet move them. But a
+   * difference grows with every touch, and because the player runs after the ball, so does the one between the players.
+   */
+  private keepInStep(server: BallState, answered: number, predicted: BallState, elapsed: number): void {
+    const { strikeGrace, ballTolerance, ballSyncTime, maxBallOffset, touchTolerance } = this.tuning;
+    const difference = differenceBetween(predicted, server);
+    const position = horizontal(difference.position);
+    const isBeforeTouch = answered < this.lastContact + strikeGrace;
+    // A foot has met the ball in one of the two versions only.
+    const isMissingTouch = !isBeforeTouch && length(difference.velocity) > touchTolerance;
+    if (isMissingTouch || length(position) > maxBallOffset) {
+      this.agreeWith(server, answered, predicted);
+      if (isMissingTouch) this.world.takeOverBall();
+      return;
+    }
+    if (length(position) < ballTolerance) return;
+    // A touch gives the ball a new speed, so the one from before it does not matter any more.
+    const missing = isBeforeTouch ? { position, velocity: ZERO, spin: ZERO } : { ...difference, position };
+    this.ball.change(answered, shareOf(missing, dampFactor(1 / ballSyncTime, elapsed)));
   }
 
-  private correct(offset: Vec3, velocityChange: Vec3, spinChange: Vec3): void {
-    const { position, velocity, spin } = this.world.ball;
-    this.position.correct(offset);
-    this.velocity.correct(velocityChange);
-    this.spin.correct(spinChange);
-    this.world.placeBall(add(position, offset), add(velocity, velocityChange), add(spin, spinChange));
-    this.glide.compensate(offset, velocityChange);
+  /** The server's ball wins. */
+  private agreeWith(server: BallState, answered: number, predicted: BallState): void {
+    // Nobody can have met a ball that belonged to somebody else or was somewhere else.
+    const wasOutOfReach = this.isTaken || distance(server.position, predicted.position) > this.tuning.maxBallOffset;
+    // Somebody was in the way of the shot. What happens next is up to them.
+    if (distance(server.velocity, predicted.velocity) > this.tuning.touchTolerance) this.hasShot = false;
+    this.ball.agreeWith(answered, server, !wasOutOfReach || this.lastContact <= answered);
   }
 
-  private isTeleport({ position }: BallSnapshot, elapsed: number): boolean {
+  /** Whether the ball has come from where it was before, and has not been put there. */
+  private hasMovedTo({ position }: BallSnapshot, elapsed: number): boolean {
     const last = this.lastServerBall;
     if (!last) return false;
-    return distance(position, last.position) > TELEPORT_DISTANCE + length(last.velocity) * elapsed;
+    return distance(position, last.position) < TELEPORT_DISTANCE + length(last.velocity) * elapsed;
   }
 
-  /** Whether the player, and nobody else, decides what the ball does next. */
-  private isInCharge(view: SimulationSnapshot | null): boolean {
-    const { player, ball } = this.world;
-    if (!view || !player || !this.player.isPredicting) return false;
-    if (this.isTaken) return false;
-    // The server's ball is shown a little late. Changing to it now would pull the shot back.
-    if (this.shot !== 'none') return true;
-    const ownGap = gapBetween(ball.position, player.ragdoll.part('pelvis').position());
-    if (this.isOwner) return ownGap < this.tuning.ballReach || this.isOwnBall;
-    const rivalGap = this.rivalGap(view.ball.position, view.characters, player.id);
-    if (ownGap < this.tuning.ballReach) return ownGap < rivalGap + RIVAL_MARGIN;
-    if (rivalGap < this.tuning.ballReach) this.isOwnBall = false;
-    return this.isOwnBall;
-  }
-
-  /** Whether the strike of this moment may well look different on the server, which answers `delay` seconds later. */
-  private isContested(delay: number): boolean {
-    const { player, ball } = this.world;
-    if (this.drift > this.tuning.contestDrift) return true;
-    const way = scale(ball.velocity, CONTESTED_TIME);
-    return this.foresight.gapToPath(ball.position, way, delay, player!.id) < this.tuning.contestRange;
-  }
-
-  private belongsToOther({ owner }: SimulationSnapshot): boolean {
-    return owner !== null && owner !== this.world.player?.id;
-  }
-
-  /** Whether the own player has the ball on the server, or is the one who will get it next. */
-  private hasBall(snapshot: SimulationSnapshot): boolean {
-    const { ball, characters } = snapshot;
-    const own = characters.find(({ id }) => id === this.world.player?.id);
-    if (!own) return false;
-    const gap = gapBetween(ball.position, pelvisOf(own));
-    if (gap > this.tuning.ballReach) return false;
-    // Nobody else can touch it then, no matter how close they are.
-    if (this.isOwner) return true;
-    if (gap > this.rivalGap(ball.position, characters, own.id) + RIVAL_MARGIN) return false;
-    return !this.isNextToOther(snapshot) || !this.isSlipping(ball, own);
+  /** Whether the ball was at the feet of the predicted player after that command. */
+  private wasAtFeet(answered: number, { position }: BallState): boolean {
+    const place = this.player.placeAfter(answered);
+    return place !== null && gapBetween(position, place) < this.tuning.ballReach;
   }
 
   /**
    * Seconds for which the server may say that the player has lost the ball until that is believed. A strike that has
    * met the ball on the server only will not meet it here any more, so the ball has to leave at once.
    */
-  private patience({ ball, characters }: SimulationSnapshot, isTooEarly: boolean): number {
+  private patienceWith(snapshot: SimulationSnapshot, isTooEarly: boolean): number {
     const { maxBallDoubt, strikeGrace } = this.tuning;
-    const own = characters.find(({ id }) => id === this.world.player?.id);
-    if (isTooEarly || !own) return maxBallDoubt;
-    const isSentAway = distance(ball.velocity, this.foresight.velocityOf(own.id)) > SENT_AWAY_SPEED;
+    const { player } = this.world;
+    const isSentAway = !isTooEarly && player !== null && this.reader.isSentAway(snapshot, player.id);
     return isSentAway ? strikeGrace * this.world.dt : maxBallDoubt;
   }
-
-  /** Whether the ball on the server is about to get out of the player's reach. */
-  private isSlipping(ball: BallSnapshot, own: CharacterSnapshot): boolean {
-    const way = scale(sub(ball.velocity, this.foresight.velocityOf(own.id)), this.tuning.slipTime);
-    return gapBetween(add(ball.position, way), pelvisOf(own)) > this.tuning.ballReach;
-  }
-
-  /** Whether somebody else could play the ball on the server. */
-  private isNextToOther({ ball, characters }: SimulationSnapshot): boolean {
-    return this.rivalGap(ball.position, characters, this.world.player?.id) < this.tuning.ballReach;
-  }
-
-  private rivalGap(ball: Vec3, characters: readonly CharacterSnapshot[], ownId: string | undefined): number {
-    const rivals = characters.filter(({ id }) => id !== ownId);
-    return Math.min(...rivals.map((rival) => gapBetween(ball, pelvisOf(rival))));
-  }
 }
-
-const pelvisOf = ({ parts }: CharacterSnapshot): Vec3 => parts[0]!.position;
-
-/** Between the ball and the ground below a player. */
-const gapBetween = (ball: Vec3, { x, z }: Vec3): number => distance(ball, vec3(x, 0, z));

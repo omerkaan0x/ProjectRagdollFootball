@@ -1,30 +1,29 @@
 import { expect, test } from 'vitest';
-import { PredictionHistory, type PredictionRecord } from '../../src/prediction/PredictionHistory';
-import { Tracked } from '../../src/prediction/Tracked';
-import { ZERO, vec3 } from '../../src/shared/math';
+import { History } from '../../src/prediction/History';
 
-const recordOf = (sequence: number): PredictionRecord => {
-  const nothing = { value: ZERO, corrections: ZERO };
-  return { sequence, player: nothing, stride: { value: 0, corrections: 0 }, isControllable: true, ball: nothing, ballVelocity: nothing, ballSpin: nothing };
+const historyOf = (sequences: readonly number[]): History<number> => {
+  const history = new History<number>();
+  sequences.forEach((sequence) => history.add(sequence, sequence * 10));
+  return history;
 };
 
-test('a correction also counts for predictions from before it', () => {
-  const tracked = new Tracked();
-  tracked.correct(vec3(5, 0, 0));
-  const early = tracked.record(vec3(1, 0, 0));
-  tracked.correct(vec3(0, 0, 2));
-  const late = tracked.record(vec3(1, 0, 3));
-  expect(tracked.read(early)).toEqual(vec3(1, 0, 2));
-  expect(tracked.read(late)).toEqual(vec3(1, 0, 3));
-});
-
-test('the history finds the prediction for an answer and forgets what came before', () => {
-  const history = new PredictionHistory();
-  [4, 5, 6].forEach((sequence) => history.add(recordOf(sequence)));
+test('the history finds what was predicted for a command', () => {
+  const history = historyOf([4, 5, 6]);
   expect(history.recall(3)).toBeNull();
-  expect(history.recall(5)?.sequence).toBe(5);
-  expect(history.recall(5)?.sequence).toBe(5);
-  expect(history.recall(4)).toBeNull();
+  expect(history.recall(5)).toBe(50);
+  expect(history.recall(5)).toBe(50);
   history.clear();
   expect(history.recall(6)).toBeNull();
+});
+
+test('a correction also counts for everything that was predicted before it', () => {
+  const history = historyOf([4, 5, 6]);
+  history.rewrite((value, sequence) => (sequence < 5 ? value : value + 1));
+  expect([4, 5, 6].map((sequence) => history.recall(sequence))).toEqual([40, 51, 61]);
+});
+
+test('what no answer can ask for any more is forgotten', () => {
+  const history = historyOf(Array.from({ length: 300 }, (_, sequence) => sequence));
+  expect(history.recall(100)).toBeNull();
+  expect(history.recall(299)).toBe(2990);
 });

@@ -111,6 +111,11 @@ export class Dribbling {
     this.parts.controller.cancel();
   }
 
+  /** The ball has never been touched after all, so there is no need to stay with it. */
+  forgetTouch(): void {
+    this.parts.follower.forget();
+  }
+
   private assess(ball: RigidBody): BallSituation {
     const { sensors, heading } = this.parts;
     const { x, z } = sensors.pelvis.position;

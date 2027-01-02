@@ -9,21 +9,22 @@ import { EmoteWheel } from '../presentation/ui/emotes/EmoteWheel';
 import { Hud, type ControlHint } from '../presentation/ui/Hud';
 import { clockText } from '../presentation/ui/room/roomTexts';
 import { BallView } from '../presentation/views/BallView';
-import { CharacterView, type KitColours } from '../presentation/views/CharacterView';
+import { CharacterView } from '../presentation/views/CharacterView';
 import { ColliderView } from '../presentation/views/ColliderView';
 import { GrassSprayView } from '../presentation/views/GrassSprayView';
+import { joinParts, type Paint } from '../presentation/views/joinParts';
 import { NameTagView } from '../presentation/views/NameTagView';
 import { PitchView } from '../presentation/views/PitchView';
 import { SquadView } from '../presentation/views/SquadView';
 import { ZERO } from '../shared/math';
 import { footballerSkeleton } from '../simulation/ragdoll/footballerSkeleton';
 import type { SimulationSnapshot } from '../simulation/SimulationSnapshot';
-import type { Team } from '../simulation/Team';
+import { TEAMS, type Team } from '../simulation/Team';
 
 /** The model already wears the home kit. */
-const KITS: Readonly<Record<Team, KitColours | undefined>> = {
-  home: undefined,
-  away: { primary: 0xf2c230, accent: 0x1d1d1d },
+const KITS: Readonly<Record<Team, Paint>> = {
+  home: {},
+  away: { KitPrimary: 0xf2c230, KitAccent: 0x1d1d1d },
 };
 
 export interface NamedPlayer {
@@ -55,9 +56,11 @@ export class GameScreen {
     config: GameConfig,
     extraControls: readonly ControlHint[] = [],
   ): Promise<GameScreen> {
-    const model = await loadModel('models/characters/footballer/footballer.glb');
+    const footballer = await loadModel('models/characters/footballer/footballer.glb');
+    const models = { home: joinParts(footballer, KITS.home), away: joinParts(footballer, KITS.away) };
+    const createPlayer = (id: string, team: Team) => new CharacterView(id, models[team], footballerSkeleton);
     const stage = new Stage(container);
-    const squad = new SquadView(({ id, team }) => new CharacterView(id, model, footballerSkeleton, KITS[team]));
+    const squad = new SquadView(({ id, team }) => createPlayer(id, team));
     const colliders = new SquadView(({ id }) => new ColliderView(id, footballerSkeleton));
     colliders.visible = false;
     const names = new Map<string, string>();
@@ -66,7 +69,11 @@ export class GameScreen {
     const spray = new GrassSprayView();
     stage.scene.add(new PitchView(config.pitch), squad, colliders, ball, spray, nameTags);
     const hud = new Hud(container, extraControls);
-    return new GameScreen(stage, hud, new EmoteWheel(container), [squad, colliders, ball, spray, nameTags, hud], colliders, names);
+    const views = [squad, colliders, ball, spray, nameTags, hud];
+    const screen = new GameScreen(stage, hud, new EmoteWheel(container), views, colliders, names);
+    // They never play, but whoever appears later looks like them.
+    await stage.warmUp(TEAMS.flatMap((team) => [createPlayer(team, team), new NameTagView(team, () => team)]));
+    return screen;
   }
 
   get canvas(): HTMLCanvasElement {

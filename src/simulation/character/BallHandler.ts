@@ -111,6 +111,16 @@ export class BallHandler {
     this.parts.access.lose(seconds);
   }
 
+  /** The foot has met the ball, and the dribble goes on from there. */
+  takeOver(ball: RigidBody): void {
+    this.parts.dribbling.takeOver(ball);
+  }
+
+  /** The last touch does not count, and the player is free to go anywhere. */
+  forgetTouch(): void {
+    this.parts.dribbling.forgetTouch();
+  }
+
   /** The player has lost control of the body. */
   cancel(ball: RigidBody): void {
     const { access, striking, skills, dribbling, guard, grip } = this.parts;

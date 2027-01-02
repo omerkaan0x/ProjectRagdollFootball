@@ -7,6 +7,7 @@ import type { CharacterSnapshot } from '../../src/simulation/SimulationSnapshot'
 import { OnlineSession, type OnlineClient, type SessionOptions } from '../support/OnlineSession';
 
 const FAR_AWAY = { ping: 150, jitter: 30 };
+const USUAL = { ping: 60, jitter: 15 };
 const FORWARD = vec3(0, 0, 1);
 const LEFT = vec3(1, 0, 0);
 
@@ -90,12 +91,28 @@ test('after a run without the ball the player stands where the server says', asy
   expect(distance(placeOf(client.player), placeOf(session.onServer(client)))).toBeLessThan(0.1);
 });
 
-test('while the player has the ball, only the feet move it', async () => {
-  const session = await open();
+/** Metres by which the predicted ball is moved by anything else than feet: added up, and the most at once. */
+const watchCorrections = (client: OnlineClient): { sum: number; largest: number } => {
+  const moved = { sum: 0, largest: 0 };
+  const world = client.prediction['world'];
+  const placeBall = world.placeBall.bind(world);
+  vi.spyOn(world, 'placeBall').mockImplementation((position, velocity, spin) => {
+    const way = distance(position, world.ball.position);
+    moved.sum += way;
+    moved.largest = Math.max(moved.largest, way);
+    placeBall(position, velocity, spin);
+  });
+  return moved;
+};
+
+test.each([
+  ['usual', USUAL, 0.05],
+  ['very slow', FAR_AWAY, 0.2],
+])('while the player has the ball, nearly nothing but the feet moves it over a %s connection', async (_name, conditions, allowed) => {
+  const session = await open({ conditions });
   const [client] = session.clients as [OnlineClient];
   session.run(1.5, [{ move: FORWARD }]);
-  const placeBall = vi.spyOn(PredictedWorld.prototype, 'placeBall');
-  onTestFinished(() => placeBall.mockRestore());
+  const corrections = watchCorrections(client);
   let previous = ballOf(client);
   let longestStep = 0;
   let furthest = 0;
@@ -106,7 +123,8 @@ test('while the player has the ball, only the feet move it', async () => {
       previous = ballOf(client);
     });
   }
-  expect(placeBall).not.toHaveBeenCalled();
+  expect(corrections.sum).toBeLessThanOrEqual(allowed);
+  expect(corrections.largest).toBeLessThan(0.02);
   expect(longestStep).toBeLessThan(0.2);
   expect(furthest).toBeLessThan(1.8);
 });
@@ -172,34 +190,27 @@ test('a shot past an opponent is not pulled back', async () => {
   expect(shootAndWatch(session, client)).toBeLessThan(0.1);
 });
 
-/** Metres by which a shot comes back that an opponent runs into. */
-const pullOfBlockedShot = async (tuning: SessionOptions['tuning']): Promise<number> => {
-  const session = await open({ players: 2, tuning });
+test('a shot at an opponent who stands in the way is stopped there on the screen as well', async () => {
+  const session = await open({ players: 2 });
   const [client, opponent] = session.clients as [OnlineClient, OnlineClient];
   session.run(1.3, [{ move: FORWARD }]);
   session.run(0.6);
   const ball = session.match.ball.body.position();
   const rival = session.match.characters.find(({ id }) => id === opponent.id)!;
-  rival.shift(sub(vec3(ball.x + 3.4, 0, ball.z + 1.6), rival.position));
+  rival.shift(sub(vec3(ball.x, 0, ball.z + 2.5), rival.position));
   session.run(0.6);
-  let furthest = -Infinity;
-  let pulledBack = 0;
+  const furthest = { shown: -Infinity, real: -Infinity };
+  let fastest = 0;
   const look = (): void => {
-    furthest = Math.max(furthest, ballOf(client).z);
-    pulledBack = Math.max(pulledBack, furthest - ballOf(client).z);
+    furthest.shown = Math.max(furthest.shown, ballOf(client).z);
+    furthest.real = Math.max(furthest.real, session.match.ball.body.position().z);
+    fastest = Math.max(fastest, session.match.ball.body.linearVelocity().z);
   };
-  const block = { move: vec3(-1, 0, 0), sprint: true };
-  session.run(0.35, [{}, block], look);
-  session.run(0.25, [{ shoot: true }, block], look);
-  session.run(1, [{}, block], look);
-  expect(rival.ballContacts).toBeGreaterThan(0);
-  return pulledBack;
-};
-
-test('a shot that an opponent is about to reach is shown carefully and comes back less far', async () => {
-  const [careful, hasty] = [await pullOfBlockedShot({}), await pullOfBlockedShot({ contestedPace: 1 })];
-  expect(hasty).toBeGreaterThan(1.5);
-  expect(careful).toBeLessThan(hasty * 0.6);
+  session.run(0.25, [{ shoot: true }], look);
+  session.run(1.2, [], look);
+  expect(fastest).toBeGreaterThan(9);
+  expect(furthest.real).toBeLessThan(ball.z + 3);
+  expect(furthest.shown).toBeLessThan(furthest.real + 0.3);
 });
 
 test('juggling is visible at once and only the feet move the ball', async () => {

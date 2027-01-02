@@ -10,6 +10,8 @@ export class BallView extends Mesh implements SnapshotView {
   constructor(radius: number) {
     super(new SphereGeometry(radius, 32, 20), new MeshLambertMaterial({ map: createBallTexture() }));
     this.castShadow = true;
+    // On the grass until the match says where it is.
+    this.position.y = radius;
   }
 
   update({ ball }: SimulationSnapshot): void {

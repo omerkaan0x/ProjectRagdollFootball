@@ -15,7 +15,7 @@ export interface PlaybackTuning {
 
 export const createPlaybackTuning = (): PlaybackTuning => ({
   memory: 3,
-  onTimeShare: 0.97,
+  onTimeShare: 0.9,
   maxDelay: 0.25,
   catchUp: 0.2,
   slowDown: 0.1,
