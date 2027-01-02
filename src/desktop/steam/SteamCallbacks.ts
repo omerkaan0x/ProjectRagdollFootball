@@ -28,8 +28,8 @@ export class SteamCallbacks {
   }
 
   /** `callback` and `size` belong to the kind of answer. It is `null` if Steam could not find one. */
-  answer(call: bigint | number, callback: number, size: number): Promise<Buffer | null> {
-    return new Promise((resolve) => this.questions.set(BigInt(call), { callback, size, resolve }));
+  answer(call: bigint, callback: number, size: number): Promise<Buffer | null> {
+    return new Promise((resolve) => this.questions.set(call, { callback, size, resolve }));
   }
 
   /** Has to be called again and again. */

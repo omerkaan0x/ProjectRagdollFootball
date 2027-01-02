@@ -130,7 +130,12 @@ sayfa  <- DesktopBridge ->  PeerLobby  ->  HostedRoom (maç bu bilgisayarda)  ->
   oyuncuları dinler. Atılan oyuncu aynı Steam hesabıyla o odaya dönemez.
 - Mesajlar Steam Networking Messages ile gider: Steam iki ev arasındaki en kısa yolu bulur, bulamazsa kendi ağından geçirir.
   Yazılar kesin ulaşır, maçın görüntüleri (`SimulationSnapshot`) kaybolabilir ve hiçbir şeyi bekletmez.
-- Steam'i yalnızca `src/desktop/steam` bilir ve Valve'ın `steam_api64.dll` dosyasını `koffi` ile çağırır. Dosya
+- Exe iki programdan oluşur. Electron yalnızca pencereyi açar; Steam, odalar ve maçlar arkadaki serviste
+  (`src/desktop/service`), yani zip'le gelen `node.exe` içinde çalışır. Servis açılamazsa tek başına oynanabilir.
+- Windows 11'deki Akıllı Uygulama Denetimi, imzasız ve tanımadığı dosyaları engeller. Bu yüzden Electron'un getirdiklerine
+  imzasız dosya (`.node`, `.dll`) eklenmez: `node.exe` OpenJS, `steam_api64.dll` Valve imzalıdır. Node'un eklentiye gerek
+  bırakmayan `node:ffi` modülü kullanılır; bu yüzden exe'yi derlemek için Node.js 26 gerekir.
+- Steam'i yalnızca `src/desktop/steam` bilir ve Valve'ın `steam_api64.dll` dosyasını çağırır. Dosya
   `steamworks.js` paketinden gelir, paketin kendisi kullanılmaz. Gerisi `Platform` arayüzünü görür; testler onun yerine
   `FakePeers` koyar. Süreler `src/config/PeerTuning.ts` içinde.
 
@@ -166,7 +171,7 @@ src/
   server/             Maç sunucusu: bir odadaki takımlar, maçın başlaması ve bitmesi, tuşların işlenmesi, yayın
     lobby/            Açık odalar ve kimin nerede olduğu; bağlantıyı ve iş parçacıklarını bilmez
     threads/          Her odayı kendi iş parçacığında çalıştırır
-  desktop/            Exe (Electron): pencere ve arkadaşlarla P2P maç
+  desktop/            Exe: pencere (Electron), arkadaki servis (Node) ve arkadaşlarla P2P maç
     page/             Pencere, sayfanın dosyaları ve sayfa ile program arasındaki köprü
     rooms/            Oda kurma, arkadaşların odalarını bulma ve katılma
     peer/             İki bilgisayar arasındaki hattın iki ucu

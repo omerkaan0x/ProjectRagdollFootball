@@ -66,7 +66,7 @@ export class SteamFriends implements Friends {
 
   private get ids(): readonly bigint[] {
     const length = this.library.friendCount(this.friends, REAL_FRIENDS);
-    return Array.from({ length }, (_, index) => BigInt(this.library.friendAt(this.friends, index, REAL_FRIENDS)));
+    return Array.from({ length }, (_, index) => this.library.friendAt(this.friends, index, REAL_FRIENDS));
   }
 
   private gameOf(id: bigint): Buffer | null {
